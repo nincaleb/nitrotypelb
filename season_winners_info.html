@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Season Winners Info</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Montserrat", sans-serif;
+      background: #121212;
+      color: #fff;
+      padding-bottom: 40px;
+    }
+    .header {
+      background: #1c1c1c;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 20px;
+      border-bottom: 2px solid #4aa3df;
+    }
+    .header .logo {
+      font-size: 1.5em;
+      font-weight: 700;
+    }
+    .header .logo span { color: #4aa3df; margin-left: 8px; }
+    .header nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 20px;
+    }
+    .header nav a {
+      color: #fff;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .header nav a:hover, .header nav a.active { color: #4aa3df; }
+    .container {
+      max-width: 1480px;
+      margin: 20px auto;
+      padding: 0 20px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 2.2em;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #bbb;
+      margin-bottom: 20px;
+      font-size: 0.95em;
+    }
+    .era-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .era-card, .controls, .table-wrap {
+      background: #1f1f1f;
+      border: 1px solid #333;
+      border-radius: 8px;
+    }
+    .era-card { padding: 14px 16px; }
+    .era-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 0.75em;
+      font-weight: 700;
+    }
+    .pre-modern { background: #1f3f66; color: #7dbbff; }
+    .modern { background: #174f3c; color: #71d6a7; }
+    .post-modern { background: #604c1d; color: #f1ca72; }
+    .era-range { color: #aaa; font-size: 0.78em; }
+    .era-values {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid #333;
+      padding-top: 10px;
+    }
+    .era-values div:last-child { text-align: right; }
+    .era-values .label {
+      color: #999;
+      font-size: 0.72em;
+      text-transform: uppercase;
+    }
+    .era-values strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.95em;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 12px;
+    }
+    .era-buttons, .search-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button, input {
+      font-family: inherit;
+    }
+    button {
+      color: #ddd;
+      background: #292929;
+      border: 1px solid #444;
+      border-radius: 5px;
+      padding: 8px 11px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { border-color: #4aa3df; color: #fff; }
+    button.active {
+      background: #17384a;
+      border-color: #4aa3df;
+      color: #75c5f4;
+    }
+    input {
+      width: 240px;
+      color: #fff;
+      background: #292929;
+      border: 1px solid #444;
+      border-radius: 5px;
+      padding: 8px 10px;
+    }
+    input:focus { outline: none; border-color: #4aa3df; }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: #aaa;
+      margin: 0 0 10px;
+      font-size: 0.84em;
+    }
+    .status-bar strong { color: #75c5f4; }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 75vh;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1080px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #2a2a2a;
+      color: #fff;
+      border-bottom: 2px solid #4aa3df;
+      padding: 12px 10px;
+      text-align: right;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    th:first-child, th:nth-child(2), th:nth-child(3), th:nth-child(6) { text-align: center; }
+    th:hover { background: #343434; }
+    td {
+      background: #1e1e1e;
+      border-bottom: 1px solid #333;
+      padding: 9px 10px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td:first-child, td:nth-child(2), td:nth-child(3), td:nth-child(6) { text-align: center; }
+    tbody tr:hover td { background: #2e2e2e; }
+    td a { color: #75c5f4; text-decoration: none; font-weight: 700; }
+    td a:hover { text-decoration: underline; }
+    .sort-indicator { color: #888; margin-left: 5px; }
+    .active-sort { color: #75c5f4; }
+    .short-y {
+      color: #71d6a7;
+      background: #174f3c;
+      border: 1px solid #24644e;
+      border-radius: 4px;
+      padding: 2px 7px;
+      text-transform: uppercase;
+      font-size: 0.75em;
+    }
+    .short-n {
+      color: #aaa;
+      background: #292929;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 2px 7px;
+      text-transform: uppercase;
+      font-size: 0.75em;
+    }
+    #emptyState {
+      text-align: center;
+      color: #bbb;
+      padding: 40px 15px;
+    }
+    @media (max-width: 900px) {
+      .header { align-items: flex-start; flex-direction: column; gap: 8px; }
+      .header nav { justify-content: flex-start; gap: 14px; }
+      .era-grid { grid-template-columns: 1fr; }
+      .controls { align-items: stretch; flex-direction: column; }
+      .search-actions { width: 100%; }
+      input { width: 100%; flex: 1; }
+      .status-bar { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">NITROTYPE <span>LB</span></div>
+    <nav>
+      <a href="index.html">Players</a>
+      <a href="teams.html">Teams</a>
+      <a href="indepth.html">In-Depth Search</a>
+      <a href="tierlist.html">Tierlist</a>
+      <a class="active" href="season_winners_info.html">Season Winners Info</a>
+    </nav>
+  </div>
+
+  <div class="container">
+    <h1>Season Winners Info</h1>
+    <p class="subtitle">Click any column header to sort. Filter by era or search winners and seasons.</p>
+
+    <div class="era-grid">
+      <div class="era-card">
+        <div class="era-card-header">
+          <span class="badge pre-modern">Pre-Modern</span>
+          <span class="era-range">0.5–18 (incl. B2S18)</span>
+        </div>
+        <div class="era-values">
+          <div><span class="label">Most PPD</span><strong style="color:#71d6a7">S1 - 178k</strong></div>
+          <div><span class="label">Least PPD</span><strong style="color:#f18e8e">S0.5 - 39k</strong></div>
+        </div>
+      </div>
+      <div class="era-card">
+        <div class="era-card-header">
+          <span class="badge modern">Modern</span>
+          <span class="era-range">19–30</span>
+        </div>
+        <div class="era-values">
+          <div><span class="label">Most PPD</span><strong style="color:#71d6a7">S27 - 183k</strong></div>
+          <div><span class="label">Least PPD</span><strong style="color:#f18e8e">S24 - 89k</strong></div>
+        </div>
+      </div>
+      <div class="era-card">
+        <div class="era-card-header">
+          <span class="badge post-modern">Post-Modern</span>
+          <span class="era-range">50+</span>
+        </div>
+        <div class="era-values">
+          <div><span class="label">Most PPD</span><strong style="color:#71d6a7">S66 - 200k</strong></div>
+          <div><span class="label">Least PPD</span><strong style="color:#f18e8e">S51 - 37k</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="era-buttons" id="eraFilters" role="group" aria-label="Filter by era">
+        <button class="active" type="button" data-era="ALL">All Seasons</button>
+        <button type="button" data-era="Pre-Modern">Pre-Modern (0.5–18)</button>
+        <button type="button" data-era="Modern">Modern (19–30)</button>
+        <button type="button" data-era="Post-Modern">Post-Modern (50+)</button>
+      </div>
+      <div class="search-actions">
+        <input id="searchInput" type="search" placeholder="Search season, winner, or era..." aria-label="Search season, winner, or era">
+        <button id="resetButton" type="button">Reset Filters &amp; Sort</button>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div>Sorted by: <strong id="sortStatus">Season (Low → High)</strong></div>
+      <div id="recordCount">Loading...</div>
+    </div>
+
+    <div class="table-wrap" id="tableWrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-key="season_sort" data-type="number" data-label="Season">Season <span class="sort-indicator active-sort">▲</span></th>
+            <th data-key="era" data-type="string" data-label="Era">Era <span class="sort-indicator">⇅</span></th>
+            <th data-key="winner" data-type="string" data-label="Winner">Winner <span class="sort-indicator">⇅</span></th>
+            <th data-key="ppd_srng_ng" data-type="number" data-label="Points per day (short races non generous)">Points per day (short races non generous) <span class="sort-indicator">⇅</span></th>
+            <th data-key="days" data-type="number" data-label="Time (days)">Time (days) <span class="sort-indicator">⇅</span></th>
+            <th data-key="actually_short" data-type="string" data-label="Actually short?">Actually short? <span class="sort-indicator">⇅</span></th>
+            <th data-key="rpd_srng" data-type="number" data-label="Races per day (SRNG)">Races per day (SRNG) <span class="sort-indicator">⇅</span></th>
+            <th data-key="pts_srng" data-type="number" data-label="Points (SRNG)">Points (SRNG) <span class="sort-indicator">⇅</span></th>
+            <th data-key="races_srng" data-type="number" data-label="Races (SRNG)">Races (SRNG) <span class="sort-indicator">⇅</span></th>
+            <th data-key="ppr_srng" data-type="number" data-label="PPR (SRNG)">PPR (SRNG) <span class="sort-indicator">⇅</span></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div id="emptyState" hidden>Loading season data...</div>
+  </div>
+
+  <script>
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8WOEnw9IWkJqzI-DZawAVa4jFOHSGROMWLp5RmezdhekdujWGReh_RsmnPXAbSHYh0Z4aBfIvn47n/pub?output=csv";
+    const WINNER_URLS = {
+      "0.5":"https://www.nitrotype.com/racer/kriskarm","1":"https://www.nitrotype.com/racer/jsmith4492","2":"https://www.nitrotype.com/racer/jsmith4492",
+      "3":"https://www.nitrotype.com/racer/moilyn","4":"https://www.nitrotype.com/racer/jsmith4492","5":"https://www.nitrotype.com/racer/moilyn",
+      "6":"https://www.nitrotype.com/racer/kriskarm","7":"https://www.nitrotype.com/racer/jsmith4492","8":"https://www.nitrotype.com/racer/jsmith4492",
+      "9":"https://www.nitrotype.com/racer/moilyn","10":"https://www.nitrotype.com/racer/moilyn","11":"https://www.nitrotype.com/racer/moilyn",
+      "12":"https://www.nitrotype.com/racer/jsmith4492","13":"https://www.nitrotype.com/racer/jsmith4492","14":"https://www.nitrotype.com/racer/moilyn",
+      "15":"https://www.nitrotype.com/racer/moilyn","16":"https://www.nitrotype.com/racer/antonija","B2S18":"https://www.nitrotype.com/racer/tracy",
+      "17":"https://www.nitrotype.com/racer/antonija","18":"https://www.nitrotype.com/racer/galaxied","19":"https://www.nitrotype.com/racer/mal123wt",
+      "20":"https://www.nitrotype.com/racer/mal123wt","22":"https://www.nitrotype.com/racer/mal123wt","24":"https://www.nitrotype.com/racer/mal123wt",
+      "25":"https://www.nitrotype.com/racer/mal123wt","26":"https://www.nitrotype.com/racer/mike_shadows","27":"https://www.nitrotype.com/racer/mike_shadows",
+      "29":"https://www.nitrotype.com/racer/orbitingu","30":"https://www.nitrotype.com/racer/epicexodia","50":"https://www.nitrotype.com/racer/akatomato",
+      "51":"https://www.nitrotype.com/racer/moilyn","52":"https://www.nitrotype.com/racer/armygreen","53":"https://www.nitrotype.com/racer/x_onion_x",
+      "54":"https://www.nitrotype.com/racer/goldenshyguy","55":"https://www.nitrotype.com/racer/typing_cat_17","56":"https://www.nitrotype.com/racer/nincalebgamez",
+      "57":"https://www.nitrotype.com/racer/ashwat255","58":"https://www.nitrotype.com/racer/nicasio5678","59":"https://www.nitrotype.com/racer/randora",
+      "61":"https://www.nitrotype.com/racer/77uu","62":"https://www.nitrotype.com/racer/77uu","63":"https://www.nitrotype.com/racer/typing_cat_17",
+      "64":"https://www.nitrotype.com/racer/ikandoit","65":"https://www.nitrotype.com/racer/nicasio5678","66":"https://www.nitrotype.com/racer/ikandoit"
+    };
+    let seasonData = [];
+    const state = { era:"ALL", search:"", sortKey:"season_sort", sortDir:"asc", sortLabel:"Season" };
+    const tableBody = document.getElementById("tableBody");
+    const emptyState = document.getElementById("emptyState");
+    const tableWrap = document.getElementById("tableWrap");
+    const recordCount = document.getElementById("recordCount");
+    const sortStatus = document.getElementById("sortStatus");
+    const searchInput = document.getElementById("searchInput");
+    const headers = Array.from(document.querySelectorAll("th"));
+    const eraButtons = Array.from(document.queryAll ? [] : document.querySelectorAll("#eraFilters button"));
+
+    function parseCsvLine(line) {
+      const out = [];
+      let value = "", quoted = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (quoted) {
+          if (ch === '"' && line[i + 1] === '"') { value += '"'; i++; }
+          else if (ch === '"') quoted = false;
+          else value += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ",") { out.push(value); value = ""; }
+        else value += ch;
+      }
+      out.push(value);
+      return out;
+    }
+    function parseNumber(value) {
+      const cleaned = String(value == null ? "" : value).replace(/[$,%\s,]/g, "").trim();
+      return cleaned ? Number(cleaned) : NaN;
+    }
+    function seasonSortKey(season) {
+      const value = String(season).trim();
+      if (/^b2s18$/i.test(value)) return 18.5;
+      const number = parseFloat(value);
+      return Number.isFinite(number) ? number : 9999;
+    }
+    function rowsFromCsv(text) {
+      const lines = text.replace(/\r\n/g,"\n").replace(/\r/g,"\n").split("\n").filter(line => line.trim());
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const season = (cols[0] || "").trim();
+        const era = (cols[1] || "").trim();
+        if (!season || !["Pre-Modern","Modern","Post-Modern"].includes(era)) continue;
+        const number = (index) => { const value = parseNumber(cols[index]); return Number.isFinite(value) ? value : 0; };
+        rows.push({
+          season, season_sort: seasonSortKey(season), era,
+          winner: (cols[2] || "").trim(), url: WINNER_URLS[season] || null,
+          ppd_srng_ng: number(3), days: number(4),
+          actually_short: String(cols[5] || "").trim().toLowerCase() === "y" ? "y" : "n",
+          rpd_srng: number(6), pts_srng: number(7), races_srng: number(8),
+          ppr_srng: Math.round(number(9) * 100) / 100
+        });
+      }
+      return rows;
+    }
+    function escapeHtml(value) {
+      return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+    function integer(value) {
+      return Number(value).toLocaleString("en-US", { maximumFractionDigits: 0 });
+    }
+    function decimals(value) {
+      return Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function eraBadge(era) {
+      if (era === "Pre-Modern") return "pre-modern";
+      if (era === "Modern") return "modern";
+      if (era === "Post-Modern") return "post-modern";
+      return "";
+    }
+    function renderTable() {
+      const query = state.search.trim().toLowerCase();
+      const filtered = seasonData.filter(row => {
+        const eraMatch = state.era === "ALL" || row.era === state.era;
+        const textMatch = !query || row.season.toLowerCase().includes(query) || row.winner.toLowerCase().includes(query) || row.era.toLowerCase().includes(query);
+        return eraMatch && textMatch;
+      });
+      filtered.sort((a, b) => {
+        const av = a[state.sortKey], bv = b[state.sortKey];
+        const compared = typeof av === "number" && typeof bv === "number"
+          ? av - bv
+          : String(av).localeCompare(String(bv), undefined, { sensitivity:"base" });
+        return state.sortDir === "desc" ? -compared : compared;
+      });
+      if (!filtered.length) {
+        tableBody.innerHTML = "";
+        tableWrap.hidden = true;
+        emptyState.hidden = false;
+        emptyState.textContent = "No matching seasons found.";
+      } else {
+        tableWrap.hidden = false;
+        emptyState.hidden = true;
+        tableBody.innerHTML = filtered.map(row => {
+          const winner = row.url
+            ? `<a href="${escapeHtml(row.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.winner)}</a>`
+            : `<span style="color:#aaa">${escapeHtml(row.winner)}</span>`;
+          return `<tr>
+            <td><strong>${escapeHtml(row.season)}</strong></td>
+            <td><span class="badge ${eraBadge(row.era)}">${escapeHtml(row.era)}</span></td>
+            <td>${winner}</td>
+            <td>${integer(row.ppd_srng_ng)}</td>
+            <td>${integer(row.days)}</td>
+            <td><span class="${row.actually_short === "y" ? "short-y" : "short-n"}">${row.actually_short}</span></td>
+            <td>${decimals(row.rpd_srng)}</td>
+            <td>${integer(row.pts_srng)}</td>
+            <td>${integer(row.races_srng)}</td>
+            <td><strong style="color:#75c5f4">${decimals(row.ppr_srng)}</strong></td>
+          </tr>`;
+        }).join("");
+      }
+      recordCount.textContent = `Showing ${filtered.length} of ${seasonData.length} seasons`;
+      eraButtons.forEach(button => button.classList.toggle("active", button.dataset.era === state.era));
+      headers.forEach(header => {
+        const indicator = header.querySelector(".sort-indicator");
+        const active = header.dataset.key === state.sortKey;
+        indicator.textContent = active ? (state.sortDir === "desc" ? "▼" : "▲") : "⇅";
+        indicator.classList.toggle("active-sort", active);
+      });
+      const direction = state.sortDir === "desc" ? "High → Low" : "Low → High";
+      sortStatus.textContent = `${state.sortLabel} (${direction})`;
+    }
+    async function loadSeasonData() {
+      try {
+        const response = await fetch(SHEET_CSV_URL, { cache:"no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        seasonData = rowsFromCsv(await response.text());
+        if (!seasonData.length) throw new Error("No season rows found");
+        renderTable();
+      } catch (error) {
+        tableWrap.hidden = true;
+        emptyState.hidden = false;
+        emptyState.textContent = `Could not load season data: ${error.message}`;
+        recordCount.textContent = "Showing 0 of 0 seasons";
+      }
+    }
+    headers.forEach(header => header.addEventListener("click", () => {
+      const key = header.dataset.key;
+      if (state.sortKey === key) state.sortDir = state.sortDir === "desc" ? "asc" : "desc";
+      else {
+        state.sortKey = key;
+        state.sortLabel = header.dataset.label;
+        state.sortDir = header.dataset.type === "number" ? "desc" : "asc";
+      }
+      renderTable();
+    }));
+    eraButtons.forEach(button => button.addEventListener("click", () => {
+      state.era = button.dataset.era;
+      renderTable();
+    }));
+    searchInput.addEventListener("input", () => {
+      state.search = searchInput.value;
+      renderTable();
+    });
+    document.getElementById("resetButton").addEventListener("click", () => {
+      Object.assign(state, { era:"ALL", search:"", sortKey:"season_sort", sortDir:"asc", sortLabel:"Season" });
+      searchInput.value = "";
+      renderTable();
+    });
+    loadSeasonData();
+  </script>
+</body>
+</html>
