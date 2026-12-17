@@ -29,7 +29,6 @@
     table.dataTable tbody tr > .sorting_1,
     table.dataTable tbody tr > .sorting_2,
     table.dataTable tbody tr > .sorting_3 { background: #292929 !important; color: #fff; }
-    .car-image { width: 90px; height: 45px; margin-right: 8px; object-fit: contain; vertical-align: middle; }
     .subtitle { color: #888; font-size: .85em; }
     @media (max-width: 800px) { .header { align-items: flex-start; flex-direction: column; gap: 12px; } nav a { margin: 0 12px 0 0; } }
   </style>
@@ -125,19 +124,7 @@
               render: row => {
                 const profileMatch = (row.ProfileLink || '').trim().match(/\/racer\/([^/?#\s]+)/i);
                 const username = profileMatch ? profileMatch[1] : (row.Username || '');
-                const carId = Number(row.CarID) || 0;
-                const rawHueAngle = row.CarHueAngle;
-                const hueAngle = Number(rawHueAngle);
-                const hasHueAngle = rawHueAngle !== null
-                  && rawHueAngle !== undefined
-                  && String(rawHueAngle).trim() !== ''
-                  && Number.isFinite(hueAngle);
-                const hue = ((hueAngle + 100) % 360) || 1;
-                const carUrl = hasHueAngle
-                  ? `https://nitrotype.info/assets/images/cars/painted/${carId}_small_1${hue === 1 ? '' : `_${hue}`}.png`
-                  : `https://nitrotype.info/assets/images/cars/${carId}_small_1.png`;
-                return `<img class="car-image" src="${carUrl}" alt="" loading="lazy">
-                  <a href="https://www.nitrotype.com/racer/${encodeURIComponent(username)}" target="_blank" rel="noopener" style="color:#4aa3df;font-weight:600">${escapeHtml(row.DisplayName || username || 'Unknown')}</a>
+                return `<a href="https://www.nitrotype.com/racer/${encodeURIComponent(username)}" target="_blank" rel="noopener" style="color:#4aa3df;font-weight:600">${escapeHtml(row.DisplayName || username || 'Unknown')}</a>
                   <br><span class="subtitle">"${escapeHtml(row.Title || 'No Title')}"</span>`;
               }
             },
