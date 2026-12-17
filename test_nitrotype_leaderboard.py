@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import nitrotype_leaderboard as leaderboard
@@ -87,6 +88,29 @@ class LeaderboardTests(unittest.TestCase):
         self.assertFalse(leaderboard.is_tracking_time(after_end, 67))
         self.assertFalse(leaderboard.is_tracking_time(after_end, 68))
         self.assertTrue(leaderboard.is_tracking_time(rollover, 68))
+
+    def test_main_processes_all_members_without_external_filter(self):
+        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        additional_member = {**self.member, "userID": 43, "username": "additional-racer"}
+
+        with (
+            patch.object(leaderboard, "datetime") as mock_datetime,
+            patch.object(leaderboard, "TEAM_TAGS", ["P1RE"]),
+            patch.object(
+                leaderboard, "fetch_team_members",
+                return_value=[self.member, additional_member]
+            ),
+            patch.object(leaderboard, "get_json") as get_json,
+            patch.object(leaderboard, "load_state", return_value=state),
+            patch.object(leaderboard, "write_current_files"),
+            patch.object(leaderboard, "save_state") as save_state,
+        ):
+            mock_datetime.now.return_value = datetime(2026, 12, 17, 12, tzinfo=ZoneInfo("America/Denver"))
+            leaderboard.main()
+
+        get_json.assert_not_called()
+        saved_state = save_state.call_args.args[0]
+        self.assertEqual(set(saved_state["racers"]), {"42", "43"})
 
 
 if __name__ == "__main__":

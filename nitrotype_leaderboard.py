@@ -4,7 +4,6 @@ import time
 import csv
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -131,20 +130,6 @@ def fetch_team_members(json_getter, team_tag, retries=3):
             if attempt < retries:
                 time.sleep(attempt)
     return None
-
-
-def is_bot(json_getter, username):
-    try:
-        payload = json_getter(
-            f"https://magmal-official.fly.dev/api/bots/search/{quote(username, safe='')}",
-            timeout=5
-        )
-        if not isinstance(payload, dict):
-            raise ValueError("bot-check response was not a JSON object")
-        return bool(payload.get("is_bot"))
-    except (HTTPError, URLError, TimeoutError, UnicodeDecodeError, ValueError) as error:
-        print(f"[{username}] bot check failed: {error}; including by default.")
-        return False
 
 
 def get_json(url, timeout):
@@ -347,19 +332,12 @@ def main():
     now = datetime.now(ZoneInfo("America/Denver"))
     observations = []
     fetched_teams = set()
-    bot_cache = {}
     for tag in TEAM_TAGS:
         members = fetch_team_members(get_json, tag)
         if members is None:
             continue
         fetched_teams.add(tag)
         for member in members:
-            username = member.get("username", "")
-            if username not in bot_cache:
-                bot_cache[username] = is_bot(get_json, username)
-            if bot_cache[username]:
-                print(f"[{tag}] skipping bot user: {username}")
-                continue
             observations.append((tag, member))
 
     if not fetched_teams:
