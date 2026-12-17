@@ -8,12 +8,28 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 TEAM_TAGS = [
-    "AKP", "BEEHVE", "BFNM", "BN8", "CR33PY", "CX", "DAWN", "EI",
-    "ESOUP", "FLOWW", "GMOTPR", "GUEST", "HYP3Z", "IPX", "ITYPE2", "KEYCAT",
-    "KU", "MAX", "MTX", "NH", "NOHOPE", "NTCORE", "NTN", "NTPD1",
-    "NTRO", "OCE8N", "P1RE", "PR2W", "PVPSMP", "R1S1NG", "RFTP", "RL",
-    "RWD", "S0RC", "SSH", "SUMMA", "SVC", "SZM", "TALK", "TBZ",
-    "TCHR", "TFV", "THB0S", "VL", "VLCTY", "XNTZ", "ZSH"
+    "12AMS", "1710", "3PEAT", "3Q", "4X", "A2T", "AC3R", "AC3R5",
+    "ADRAGO", "AKP", "APOC", "ARMD", "B2T", "BEEHVE", "BEGO0D", "BETRAY",
+    "BFNM", "BLZ", "BN8", "BN8OLD", "BXR", "C0", "CBPT", "CCTV",
+    "CLACK", "CNTRL", "CR33PY", "CX", "CZBZ", "D1RE", "DAWN", "DAWN2",
+    "DG3", "DMP", "DOG", "DR1FTX", "DRPT", "E10", "EAZYES", "EI",
+    "EL1TE", "ELV", "ESC", "ESOUP", "EVOQ", "FASZ", "FBSLCH", "FCAL",
+    "FL4ME5", "FLOWW", "FTINT", "GMOTPR", "GRAF", "GUEST", "HELIOS", "HPD",
+    "HV", "HYP3Z", "IBM", "IGL", "IM4GOD", "IMT", "IMTR", "IPX",
+    "ITYPE2", "JRXC", "KEYCAT", "KITTYI", "KU", "KZ", "LDR", "LEROY",
+    "LOVGOD", "LUXRY", "M0ON", "M1", "M3LT", "MAX", "MDTP", "MED13L",
+    "MEL0DY", "MEYBO", "ML", "MTX", "N8TE", "NDV", "NH", "NHS",
+    "NMV", "NOHOPE", "NSA", "NT4R0S", "NTA", "NTC", "NTCORE", "NTECHU",
+    "NTHP", "NTM", "NTN", "NTPD1", "NTPD2", "NTR", "NTRO", "NTV3",
+    "NU", "NVTX", "OCE8N", "OVRMEN", "P1", "P1RE", "PCHS1", "PIGFLY",
+    "PLOFE", "PR2W", "PR7", "PRAI5E", "PVPSMP", "QXI", "R1S1NG", "REMEDY",
+    "RFTP", "RL", "RL1", "RVNT2", "RWD", "S0CCER", "S0RC", "S4LT",
+    "S4RRSS", "SANCTM", "SENZ", "SHERPA", "SMASHO", "SSH", "SSHR", "SUMMA",
+    "SVC", "SVRN", "SWD", "SYNCH", "SZM", "TALE", "TALK", "TBZ",
+    "TCHK", "TCHR", "TESM", "TFV", "THB0S", "THISKS", "TMRW", "TOPGOD",
+    "TTT0", "TVX", "TWCLUB", "TYPIS", "VL", "VLCTY", "VT", "W4C",
+    "WAMZ", "WEALTH", "WIZ17", "WTTC", "WYV", "XI", "XNTZ", "XTM",
+    "XW", "YALE", "YSOEZ", "YT", "ZK", "ZNTH", "ZSH"
 ]
 
 SEASON_START = datetime(2026, 12, 6, 13, tzinfo=ZoneInfo("America/Denver"))
