@@ -42,7 +42,25 @@ TEAM_TAGS = [
     "BE3ST1", "NZV", "DDFR", "3X0T15", "XLUVX", "PRETZE", "H0LY", "FS1", "SSME", "GENRAC", 
     "HDIK96", "WBMS12", "UFOUFO", "AURA80", "ON", "FVRSMR", "911000", "DRICE", "DAGRUP", 
     "THEIBD", "R1F", "FAM3", "CZBZ", "TOPGOD", "ENTE", "NBX", "DF4", "PRZ", "DBP", "NVSEAL", 
-    "NTBT", "TNN", "DRSQ", "L3JENS"
+    "NTBT", "TNN", "DRSQ", "L3JENS",
+    "12AMS", "1710", "3PEAT", "3Q", "4X", "A2T", "AC3R", "AC3R5",
+    "ADRAGO", "AKP", "APOC", "ARMD", "B2T", "BETRAY", "BFNM", "BLZ",
+    "BN8", "BN8OLD", "BXR", "C0", "CBPT", "CCTV", "CLACK", "CNTRL",
+    "CR33PY", "CX", "D1RE", "DAWN", "DAWN2", "DG3", "DMP", "DR1FTX",
+    "DRPT", "E10", "EAZYES", "EI", "ELV", "ESC", "ESOUP", "EVOQ",
+    "FBSLCH", "FCAL", "FL4ME5", "FLOWW", "GMOTPR", "GRAF", "GUEST", "HELIOS",
+    "HPD", "HV", "IGL", "IM4GOD", "IMTR", "IPX", "ITYPE2", "JRXC",
+    "KEYCAT", "KITTYI", "KU", "KZ", "LDR", "LEROY", "LUXRY", "M0ON",
+    "M1", "M3LT", "MAX", "MDTP", "MEL0DY", "ML", "MTX", "NDV",
+    "NH", "NMV", "NOHOPE", "NSA", "NT4R0S", "NTC", "NTCORE", "NTECHU",
+    "NTHP", "NTN", "NTPD2", "NTR", "NTRO", "NTV3", "NU", "NVTX",
+    "OCE8N", "OVRMEN", "P1", "PCHS1", "PLOFE", "PR7", "PRAI5E", "PVPSMP",
+    "QXI", "R1S1NG", "REMEDY", "RVNT2", "RWD", "S0CCER", "S4LT", "S4RRSS",
+    "SANCTM", "SENZ", "SHERPA", "SMASHO", "SSHR", "SUMMA", "SVC", "SVRN",
+    "SWD", "SYNCH", "TALE", "TBZ", "TCHK", "TESM", "THB0S", "THISKS",
+    "TMRW", "TTT0", "TWCLUB", "TYPIS", "VL", "VLCTY", "VT", "W4C",
+    "WAMZ", "WEALTH", "WIZ17", "WTTC", "WYV", "XI", "XNTZ", "XTM",
+    "XW", "YALE", "YSOEZ", "YT", "ZK", "ZNTH"
 ]
 TEAM_TAGS = sorted(list(set(TEAM_TAGS)), key=TEAM_TAGS.index)
 
