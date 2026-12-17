@@ -117,10 +117,17 @@
               render: row => {
                 const profileMatch = (row.ProfileLink || '').trim().match(/\/racer\/([^/?#\s]+)/i);
                 const username = profileMatch ? profileMatch[1] : (row.Username || '');
-                const hueAngle = ((Number(row.CarHueAngle) || 0) + 100) % 360;
-                const hue = hueAngle === 0 ? 1 : hueAngle;
                 const carId = Number(row.CarID) || 0;
-                const carUrl = `https://nitrotype.info/assets/images/cars/painted/${carId}_small_1${hue === 1 ? '' : `_${hue}`}.png`;
+                const rawHueAngle = row.CarHueAngle;
+                const hueAngle = Number(rawHueAngle);
+                const hasHueAngle = rawHueAngle !== null
+                  && rawHueAngle !== undefined
+                  && String(rawHueAngle).trim() !== ''
+                  && Number.isFinite(hueAngle);
+                const hue = ((hueAngle + 100) % 360) || 1;
+                const carUrl = hasHueAngle
+                  ? `https://nitrotype.info/assets/images/cars/painted/${carId}_small_1${hue === 1 ? '' : `_${hue}`}.png`
+                  : `https://nitrotype.info/assets/images/cars/${carId}_small_1.png`;
                 return `<img class="car-image" src="${carUrl}" alt="" loading="lazy">
                   <a href="https://www.nitrotype.com/racer/${encodeURIComponent(username)}" target="_blank" rel="noopener" style="color:#4aa3df;font-weight:600">${escapeHtml(row.DisplayName || username || 'Unknown')}</a>
                   <br><span class="subtitle">"${escapeHtml(row.Title || 'No Title')}"</span>`;
