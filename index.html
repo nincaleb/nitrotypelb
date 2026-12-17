@@ -188,6 +188,13 @@
       color: #888;
       font-size: 0.85em;
     }
+    .car-image {
+      width: 90px;
+      height: 45px;
+      object-fit: contain;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
 
     /* Example: highlight top 3 ranks with different colors (optional) */
     /* You can handle this in the JS render if you want. */
@@ -217,6 +224,7 @@
       <a href="indepth.html">In-Depth Search</a>
       <a href="tierlist.html">Tierlist</a>
       <a href="season_winners_info.html">Season Winners Info</a>
+      <a href="historic_leaderboards.html">Historic Leaderboards</a>
     </nav>
   </div>
 
@@ -262,118 +270,79 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
 
   <script>
-  fetch("timestamp.txt")
-    .then(response => response.text())
-    .then(text => {
-      const serverTimestamp = text.replace("Last Updated:", "").trim();
-      const utcDate = new Date(serverTimestamp + " UTC");
-      document.getElementById("lastUpdated").textContent =
-        "Last Updated (Your Local Time): " + utcDate.toLocaleString() + " ";
-    })
-    .catch(error => {
-      console.error("Error fetching the timestamp:", error);
-      document.getElementById("lastUpdated").textContent =
-        "Last Updated: Error loading timestamp.";
-    });
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
 
-  function formatUTCDate(date) {
-    const y = date.getUTCFullYear();
-    const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(date.getUTCDate()).padStart(2, '0');
-    return y + m + d;
-  }
+  async function loadLeaderboard() {
+    try {
+      const metadataResponse = await fetch('current_season.json');
+      if (!metadataResponse.ok) throw new Error('Could not load current season metadata.');
+      const metadata = await metadataResponse.json();
+      const timestampResponse = await fetch('timestamp.txt');
+      if (!timestampResponse.ok) throw new Error('Could not load update timestamp.');
+      const timestampText = await timestampResponse.text();
+      const utcDate = new Date(timestampText.replace('Last Updated:', '').trim() + ' UTC');
+      document.getElementById('lastUpdated').textContent =
+        `Season ${metadata.season} · Last updated (your local time): ${utcDate.toLocaleString()}`;
 
-  const playerCsv = `csv_archive/nitrotype_season_leaderboard_${formatUTCDate(new Date())}.csv`;
+      const csvResponse = await fetch(metadata.playersCsv);
+      if (!csvResponse.ok) throw new Error('Could not load the player leaderboard CSV.');
+      const results = Papa.parse(await csvResponse.text(), { header: true, skipEmptyLines: true });
+      if (results.errors.length) throw new Error(results.errors[0].message);
 
-  Papa.parse(playerCsv, {
-    download: true,
-    header: true,
-    skipEmptyLines: true,
-    complete: function(results) {
-      const rawData = results.data;
-
-      rawData.sort((a, b) => parseFloat(b.Points) - parseFloat(a.Points));
-
-      const processedData = rawData.map((row, index) => {
-        const rank = index + 1;
-        const rankDisplay = rank === 1 ? `<span class="gold">${rank}</span>` :
-                             rank === 2 ? `<span class="silver">${rank}</span>` :
-                             rank === 3 ? `<span class="bronze">${rank}</span>` :
-                             rank;
-
-        // Extract username from profile link
-        let username = "";
-        if (row.ProfileLink && row.ProfileLink.includes("/racer/")) {
-          username = row.ProfileLink.split("/racer/")[1].toLowerCase();
-        }
-
-        return {
-          rank: rankDisplay,
-          displayName: row.DisplayName || 'Unknown',
-          profileLink: row.ProfileLink || '#',
-          username: username,
-          title: row.Title || 'No Title',
-          points: Math.round(parseFloat(row.Points)) || 0,
-          speed: Math.round(row.Speed) || 0,
-          accuracy: parseFloat(row.Accuracy).toFixed(2) || 0,
-          races: row.Races || 0,
-          team: row.Team || '',
-          pointsPerRace: (row.Points && row.Races)
-            ? (parseFloat(row.Points) / parseFloat(row.Races)).toFixed(2)
-            : 0
-        };
-      });
+      const rows = results.data.sort((a, b) => Number(b.Points) - Number(a.Points));
+      const processedData = rows.map((row, index) => ({
+        rank: index + 1,
+        ...row,
+        points: Number(row.Points) || 0,
+        speed: Number(row.Speed) || 0,
+        accuracy: Number(row.Accuracy) || 0,
+        races: Number(row.Races) || 0,
+        pointsPerRace: Number(row.Races) ? Number(row.Points) / Number(row.Races) : 0
+      }));
 
       $('#leaderboard').DataTable({
         data: processedData,
         pageLength: 100,
         order: [[2, 'desc']],
-        columnDefs: [
-          { targets: '_all', orderSequence: ["desc", "asc"] },
-          { targets: [8], visible: false, searchable: true } // Hidden username column
-        ],
+        columnDefs: [{ targets: '_all', orderSequence: ['desc', 'asc'] }],
         dom: '<"top"lf>rt<"bottom"ip>',
         columns: [
           { data: 'rank', render: data => data },
           {
             data: null,
-            render: (data) => `
-              <a href="${data.profileLink}" target="_blank" style="color: #4aa3df; font-weight: 600;">
-                ${data.displayName}
-              </a>
-              <br>
-              <span class="subtitle">"${data.title}"</span>
-            `
+            render: row => {
+              const hue = ((Number(row.CarHueAngle) || 0) + 100) % 360;
+              const carUrl = `https://nitrotype.info/assets/images/cars/painted/${Number(row.CarID) || 0}_small_1_${hue}.png`;
+              return `<img class="car-image" src="${carUrl}" alt="" loading="lazy">
+                <a href="https://www.nitrotype.com/racer/${encodeURIComponent(row.Username || '')}"
+                   target="_blank" rel="noopener" style="color:#4aa3df;font-weight:600">
+                  ${escapeHtml(row.DisplayName || 'Unknown')}
+                </a><br><span class="subtitle">"${escapeHtml(row.Title || 'No Title')}"</span>`;
+            }
           },
+          { data: 'points', render: (data, type) => type === 'display' ? Math.round(data).toLocaleString() : data },
+          { data: 'speed', render: data => Number(data).toFixed(2) },
+          { data: 'accuracy', render: data => Number(data).toFixed(2) },
+          { data: 'races', render: (data, type) => type === 'display' ? data.toLocaleString() : data },
+          { data: 'pointsPerRace', render: (data, type) => type === 'display' ? data.toFixed(2) : data },
           {
-            data: 'points',
-            render: (data, type) => type === 'display' ? Number(data).toLocaleString() : data
-          },
-          { data: 'speed' },
-          { data: 'accuracy' },
-          {
-            data: 'races',
-            render: (data, type) => type === 'display' ? Number(data).toLocaleString() : data
-          },
-          {
-            data: 'pointsPerRace',
-            render: (data, type) => type === 'display' ? Number(data).toLocaleString() : data
-          },
-          {
-            data: 'team',
+            data: 'Team',
             render: team => team
-              ? `<a href="https://nitrotype.com/team/${team}" target="_blank" style="color: #6fcc7c;">
-                  ${team}
-                </a>` : ''
-          },
-          { data: 'username' } // Hidden searchable username column
+              ? `<a href="https://nitrotype.com/team/${encodeURIComponent(team)}" target="_blank" rel="noopener" style="color:#6fcc7c">${escapeHtml(team)}</a>`
+              : ''
+          }
         ],
-        initComplete: function() {
-          document.getElementById('message').textContent = '';
-        }
+        initComplete: () => { document.getElementById('message').textContent = ''; }
       });
+    } catch (error) {
+      console.error('Error loading leaderboard:', error);
+      document.getElementById('message').textContent = error.message;
+      document.getElementById('lastUpdated').textContent = 'Leaderboard unavailable.';
     }
-  });
+  }
+  loadLeaderboard();
 </script>
 
 </body>

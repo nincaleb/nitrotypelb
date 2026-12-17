@@ -201,6 +201,7 @@
       <a href="indepth.html">In-Depth Search</a>
       <a href="tierlist.html">Tierlist</a>
       <a href="season_winners_info.html">Season Winners Info</a>
+      <a href="historic_leaderboards.html">Historic Leaderboards</a>
     </nav>
   </div>
   
@@ -242,91 +243,65 @@
   <script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
   <script>
-    // Fetch the timestamp from timestamp.txt and display it.
-    fetch("timestamp.txt")
-      .then(response => response.text())
-      .then(text => {
-        const serverTimestamp = text.replace("Last Updated:", "").trim();
-        const utcDate = new Date(serverTimestamp + " UTC");
-        document.getElementById("lastUpdated").textContent =
-          "Last Updated (Your Local Time): " + utcDate.toLocaleString() + " ";
-      })
-      .catch(error => {
-        console.error("Error fetching the timestamp:", error);
-        document.getElementById("lastUpdated").textContent =
-          "Last Updated: Error loading timestamp.";
-      });
-    
-    // Helper: Format date as YYYYMMDD using UTC.
-    function formatUTCDate(date) {
-      const y = date.getUTCFullYear();
-      const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-      const d = String(date.getUTCDate()).padStart(2, '0');
-      return y + m + d;
-    }
-    
-    // Construct CSV path using the UTC date.
-    const teamCsv = `csv_archive/nitrotype_team_leaderboard_${formatUTCDate(new Date())}.csv`;
-    
-    Papa.parse(teamCsv, {
-      download: true,
-      header: true,
-      skipEmptyLines: true,
-      complete: function(teamResults) {
-        const teamData = teamResults.data
-          .filter(t => t.Team && t.TotalPoints)
-          .sort((a, b) => b.TotalPoints - a.TotalPoints)
-          .map((t, i) => {
-            let rank = i + 1;
-            let rankDisplay = rank;
-            if (rank === 1) rankDisplay = `<span class="gold">${rank}</span>`;
-            else if (rank === 2) rankDisplay = `<span class="silver">${rank}</span>`;
-            else if (rank === 3) rankDisplay = `<span class="bronze">${rank}</span>`;
-            return {
-              rank: rankDisplay,
-              team: t.Team,
-              points: Math.round(parseFloat(t.TotalPoints)) || 0,
-              racers: t.Racers || 0,
-              races: t.Races || 0
-            };
-          });
-        
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+
+    async function loadTeams() {
+      try {
+        const [metadataResponse, timestampResponse] = await Promise.all([
+          fetch('current_season.json'),
+          fetch('timestamp.txt')
+        ]);
+        if (!metadataResponse.ok || !timestampResponse.ok) {
+          throw new Error('Could not load current season information.');
+        }
+        const metadata = await metadataResponse.json();
+        const timestampText = await timestampResponse.text();
+        const utcDate = new Date(timestampText.replace('Last Updated:', '').trim() + ' UTC');
+        document.getElementById('lastUpdated').textContent =
+          `Season ${metadata.season} · Last updated (your local time): ${utcDate.toLocaleString()}`;
+
+        const csvResponse = await fetch(metadata.teamsCsv);
+        if (!csvResponse.ok) throw new Error('Could not load the team leaderboard CSV.');
+        const results = Papa.parse(await csvResponse.text(), { header: true, skipEmptyLines: true });
+        if (results.errors.length) throw new Error(results.errors[0].message);
+
+        const teamData = results.data
+          .filter(team => team.Team)
+          .sort((a, b) => Number(b.TotalPoints) - Number(a.TotalPoints))
+          .map((team, index) => ({
+            rank: index + 1,
+            team: team.Team,
+            points: Number(team.TotalPoints) || 0,
+            racers: Number(team.Racers) || 0,
+            races: Number(team.Races) || 0
+          }));
+
         $('#teamLeaderboard').DataTable({
           data: teamData,
           pageLength: 50,
           order: [[2, 'desc']],
-          columnDefs: [
-            { targets: '_all', orderSequence: ["desc", "asc"] }
-          ],
+          columnDefs: [{ targets: '_all', orderSequence: ['desc', 'asc'] }],
           dom: '<"top"lf>rt<"bottom"ip>',
           columns: [
-            { data: 'rank', render: function(data) { return data; } },
-            { 
+            { data: 'rank' },
+            {
               data: 'team',
-              render: team => team ? `<a href="https://nitrotype.com/team/${team}" target="_blank" style="color: #6fcc7c;">
-                                      ${team}
-                                    </a>` : ''
+              render: team => `<a href="https://nitrotype.com/team/${encodeURIComponent(team)}" target="_blank" rel="noopener" style="color:#6fcc7c">${escapeHtml(team)}</a>`
             },
-            { 
-              data: 'points',
-              render: function(data, type) {
-                return type === 'display' ? Number(data).toLocaleString() : data;
-              }
-            },
+            { data: 'points', render: (data, type) => type === 'display' ? Math.round(data).toLocaleString() : data },
             { data: 'racers' },
-            { 
-              data: 'races',
-              render: function(data, type) {
-                return type === 'display' ? Number(data).toLocaleString() : data;
-              }
-            }
+            { data: 'races', render: (data, type) => type === 'display' ? data.toLocaleString() : data }
           ],
-          initComplete: function() {
-            document.getElementById('teamMessage').textContent = '';
-          }
+          initComplete: () => { document.getElementById('teamMessage').textContent = ''; }
         });
+      } catch (error) {
+        console.error('Error loading team leaderboard:', error);
+        document.getElementById('teamMessage').textContent = error.message;
       }
-    });
+    }
+    loadTeams();
   </script>
 </body>
 </html>

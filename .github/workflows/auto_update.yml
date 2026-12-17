@@ -3,6 +3,9 @@ name: Update NitroType Leaderboards
 on:
   schedule:
     - cron: '0 */3 * * *'  # every 3 hours
+    - cron: '0 20 6 12 *'  # season starts at 13:00 MST on December 6
+    - cron: '0 17 10 1 *'  # season ends at 10:00 MST on January 10
+    - cron: '0 20 10 1 *'  # archive and roll over at 13:00 MST on January 10
   workflow_dispatch:
 
 jobs:
@@ -20,19 +23,7 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Install Chromium & ChromeDriver
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y chromium-browser chromium-chromedriver
-
-      - name: Install Python dependencies
-        run: |
-          pip install selenium pandas requests
-
       - name: Run NitroType Leaderboard Script
-        env:
-          CHROME_BINARY: /usr/bin/chromium-browser
-          CHROMEDRIVER_PATH: /usr/bin/chromedriver
         run: |
           python nitrotype_leaderboard.py
 
