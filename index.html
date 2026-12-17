@@ -313,7 +313,8 @@
           {
             data: null,
             render: row => {
-              const hue = ((Number(row.CarHueAngle) || 0) + 100) % 360;
+              const hueAngle = ((Number(row.CarHueAngle) || 0) + 100) % 360;
+              const hue = hueAngle === 0 ? 1 : hueAngle;
               const carUrl = `https://nitrotype.info/assets/images/cars/painted/${Number(row.CarID) || 0}_small_1_${hue}.png`;
               return `<img class="car-image" src="${carUrl}" alt="" loading="lazy">
                 <a href="https://www.nitrotype.com/racer/${encodeURIComponent(row.Username || '')}"

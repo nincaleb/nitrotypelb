@@ -37,6 +37,8 @@
       <a href="index.html">Players</a>
       <a href="teams.html">Teams</a>
       <a href="indepth.html">In-Depth Search</a>
+      <a href="tierlist.html">Tierlist</a>
+      <a href="season_winners_info.html">Season Winners Info</a>
       <a href="historic_leaderboards.html">Historic Leaderboards</a>
     </nav>
   </header>
@@ -115,7 +117,8 @@
               render: row => {
                 const profileMatch = (row.ProfileLink || '').trim().match(/\/racer\/([^/?#\s]+)/i);
                 const username = profileMatch ? profileMatch[1] : (row.Username || '');
-                const hue = ((Number(row.CarHueAngle) || 0) + 100) % 360;
+                const hueAngle = ((Number(row.CarHueAngle) || 0) + 100) % 360;
+                const hue = hueAngle === 0 ? 1 : hueAngle;
                 const carUrl = `https://nitrotype.info/assets/images/cars/painted/${Number(row.CarID) || 0}_small_1_${hue}.png`;
                 return `<img class="car-image" src="${carUrl}" alt="" loading="lazy">
                   <a href="https://www.nitrotype.com/racer/${encodeURIComponent(username)}" target="_blank" rel="noopener" style="color:#4aa3df;font-weight:600">${escapeHtml(row.DisplayName || username || 'Unknown')}</a>
