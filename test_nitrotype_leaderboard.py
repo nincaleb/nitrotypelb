@@ -1,5 +1,7 @@
 import unittest
 from datetime import datetime
+from email.message import Message
+from urllib.error import HTTPError
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -74,6 +76,33 @@ class LeaderboardTests(unittest.TestCase):
             "https://nitrotype.info/assets/images/cars/painted/78_small_1.png"
         )
 
+    def test_fetch_team_members_honors_retry_after(self):
+        headers = Message()
+        headers["Retry-After"] = "3"
+        rate_limited = HTTPError(
+            "https://www.nitrotype.com/api/v2/teams/P1RE",
+            429,
+            "Too Many Requests",
+            headers,
+            None
+        )
+        responses = iter([
+            rate_limited,
+            {"status": "OK", "results": {"members": [self.member]}}
+        ])
+
+        def json_getter(url, timeout):
+            response = next(responses)
+            if isinstance(response, Exception):
+                raise response
+            return response
+
+        with patch.object(leaderboard.time, "sleep") as sleep:
+            members = leaderboard.fetch_team_members(json_getter, "P1RE", retries=2)
+
+        self.assertEqual(members, [self.member])
+        sleep.assert_called_once_with(3.0)
+
     def test_season_cutoff_and_rollover_times(self):
         mountain = ZoneInfo("America/Denver")
         before_start = datetime(2026, 12, 6, 12, 59, tzinfo=mountain)
@@ -111,6 +140,24 @@ class LeaderboardTests(unittest.TestCase):
         get_json.assert_not_called()
         saved_state = save_state.call_args.args[0]
         self.assertEqual(set(saved_state["racers"]), {"42", "43"})
+
+    def test_main_refuses_to_publish_when_any_team_fetch_fails(self):
+        with (
+            patch.object(leaderboard, "TEAM_TAGS", ["P1RE", "KU"]),
+            patch.object(
+                leaderboard, "fetch_team_members",
+                side_effect=[[self.member], None]
+            ),
+            patch.object(leaderboard, "load_state") as load_state,
+            patch.object(leaderboard, "write_current_files") as write_current_files,
+            patch.object(leaderboard, "save_state") as save_state,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "refusing to publish a partial"):
+                leaderboard.main()
+
+        load_state.assert_not_called()
+        write_current_files.assert_not_called()
+        save_state.assert_not_called()
 
 
 if __name__ == "__main__":

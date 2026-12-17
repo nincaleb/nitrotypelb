@@ -3,6 +3,7 @@ import json
 import time
 import csv
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
@@ -66,7 +67,26 @@ def car_image_url(car_id, hue_angle):
     return f"{base_url}{filename}.png"
 
 
-def fetch_team_members(json_getter, team_tag, retries=3):
+def retry_delay(error, attempt):
+    if isinstance(error, HTTPError) and error.headers:
+        retry_after = error.headers.get("Retry-After")
+        if retry_after:
+            try:
+                delay = float(retry_after)
+            except ValueError:
+                try:
+                    retry_at = parsedate_to_datetime(retry_after)
+                    if retry_at.tzinfo is None:
+                        retry_at = retry_at.replace(tzinfo=timezone.utc)
+                    delay = (retry_at - datetime.now(timezone.utc)).total_seconds()
+                except (TypeError, ValueError, OverflowError):
+                    delay = None
+            if delay is not None:
+                return min(60, max(0, delay))
+    return min(60, 2 ** (attempt - 1))
+
+
+def fetch_team_members(json_getter, team_tag, retries=5):
     url = f"https://www.nitrotype.com/api/v2/teams/{team_tag}"
     for attempt in range(1, retries + 1):
         try:
@@ -85,7 +105,7 @@ def fetch_team_members(json_getter, team_tag, retries=3):
         except (HTTPError, URLError, TimeoutError, UnicodeDecodeError, ValueError) as error:
             print(f"[{team_tag}] request {attempt}/{retries} failed: {error}")
             if attempt < retries:
-                time.sleep(attempt)
+                time.sleep(retry_delay(error, attempt))
     return None
 
 
@@ -297,8 +317,12 @@ def main():
         for member in members:
             observations.append((tag, member))
 
-    if not fetched_teams:
-        raise RuntimeError("No team data was fetched; leaderboard state was not changed.")
+    failed_teams = [tag for tag in TEAM_TAGS if tag not in fetched_teams]
+    if failed_teams:
+        raise RuntimeError(
+            f"Failed to fetch {len(failed_teams)} of {len(TEAM_TAGS)} teams; "
+            f"refusing to publish a partial leaderboard: {', '.join(failed_teams)}"
+        )
     if not observations:
         raise RuntimeError("No racer records were found; leaderboard state was not changed.")
 
