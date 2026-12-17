@@ -83,10 +83,13 @@ def is_tracking_time(now, season):
 
 def car_image_url(car_id, hue_angle):
     asset_hue = (int(hue_angle or 0) + 100) % 360
-    return (
-        "https://nitrotype.info/assets/images/cars/painted/"
-        f"{int(car_id or 0)}_small_1_{asset_hue}.png"
-    )
+    if asset_hue == 0:
+        asset_hue = 1
+    base_url = "https://nitrotype.info/assets/images/cars/painted/"
+    filename = f"{int(car_id or 0)}_small_1"
+    if asset_hue != 1:
+        filename += f"_{asset_hue}"
+    return f"{base_url}{filename}.png"
 
 
 def fetch_team_members(json_getter, team_tag, retries=3):

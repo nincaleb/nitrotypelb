@@ -67,6 +67,12 @@ class LeaderboardTests(unittest.TestCase):
             "https://nitrotype.info/assets/images/cars/painted/136_small_1_280.png"
         )
 
+    def test_car_asset_hue_one_stops_at_small_1(self):
+        self.assertEqual(
+            leaderboard.car_image_url(78, 261),
+            "https://nitrotype.info/assets/images/cars/painted/78_small_1.png"
+        )
+
     def test_season_cutoff_and_rollover_times(self):
         mountain = ZoneInfo("America/Denver")
         before_start = datetime(2026, 12, 6, 12, 59, tzinfo=mountain)
