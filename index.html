@@ -108,6 +108,15 @@
       color: #ccc;
       margin-bottom: 20px;
     }
+    .disclaimer {
+      margin: 12px 0 20px;
+      padding: 12px;
+      border: 1px solid #8a6d3b;
+      border-radius: 4px;
+      background: #332b1a;
+      color: #f0d98a;
+      text-align: center;
+    }
     #message {
       text-align: center;
       margin-bottom: 20px;
@@ -252,6 +261,9 @@
       </a>
     </div>
     <div id="lastUpdated">Loading...</div>
+    <p id="season67Disclaimer" class="disclaimer" hidden>
+      <strong>Disclaimer:</strong> The Season 67 leaderboard does not include the first 11 days of the season and is not an official leaderboard.
+    </p>
     <div id="message">Loading leaderboard...</div>
 
     <table id="leaderboard" class="display">
@@ -285,6 +297,7 @@
       const metadataResponse = await fetch('current_season.json');
       if (!metadataResponse.ok) throw new Error('Could not load current season metadata.');
       const metadata = await metadataResponse.json();
+      document.getElementById('season67Disclaimer').hidden = Number(metadata.season) !== 67;
       const timestampResponse = await fetch('timestamp.txt');
       if (!timestampResponse.ok) throw new Error('Could not load update timestamp.');
       const timestampText = await timestampResponse.text();

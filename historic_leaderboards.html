@@ -19,6 +19,7 @@
     #lastUpdated, #message { margin: 12px 0 20px; color: #ccc; text-align: center; }
     .selector { margin: 20px 0; text-align: center; }
     select { margin: 4px; padding: 8px 12px; border: 1px solid #444; border-radius: 4px; background: #333; color: #fff; font: inherit; }
+    .disclaimer { margin: 12px 0 20px; padding: 12px; border: 1px solid #8a6d3b; border-radius: 4px; background: #332b1a; color: #f0d98a; text-align: center; }
     .dataTables_wrapper { padding: 10px; border-radius: 8px; background: #1f1f1f; color: #fff; }
     .dataTables_filter label, .dataTables_length label, .dataTables_info { color: #ccc !important; }
     .dataTables_filter input, .dataTables_length select { background: #333 !important; color: #fff !important; }
@@ -60,6 +61,9 @@
         <option value="filtered" selected>Filtered</option>
       </select>
     </div>
+    <p id="season67Disclaimer" class="disclaimer" hidden>
+      <strong>Disclaimer:</strong> The Season 67 leaderboard does not include the first 11 days of the season and is not an official leaderboard.
+    </p>
     <div id="message">Loading Season 56 leaderboard...</div>
     <table id="leaderboard" class="display">
       <thead>
@@ -81,6 +85,7 @@
     async function loadLeaderboard() {
       const message = document.getElementById('message');
       const season = Number(document.getElementById('seasonSelector').value);
+      document.getElementById('season67Disclaimer').hidden = season !== 67;
       if ($.fn.DataTable.isDataTable('#leaderboard')) {
         $('#leaderboard').DataTable().destroy();
       }
