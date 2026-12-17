@@ -35,7 +35,7 @@ This repository fetches NitroType team-member stats and displays seasonal player
   Season 67 starts December 6, 2026 at 1:00 PM MST and ends January 10, 2027 at 10:00 AM MST. The January 10, 1:00 PM MST run archives it and starts season 68.
 
 - **Historic data:**
-  The Historic Leaderboards page provides season 56's original CSV archive data and supplied filtered CSV. Season 67 becomes available there when it is archived.
+  The Historic Leaderboards page provides season 56 player and team leaderboard data, including the original season 56 CSV archives and supplied filtered player CSV. Season 67 becomes available there when it is archived.
 
 - **Timestamp Generation:**  
   Writes a `timestamp.txt` file with the exact date and time (`Last Updated: YYYY-MM-DD HH:MM:SS`) each time the script is run. The HTML pages use this file to display the **Last Updated** timestamp.

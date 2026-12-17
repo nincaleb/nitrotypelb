@@ -54,6 +54,11 @@
         <option value="56">Season 56</option>
         <option value="67" hidden>Season 67</option>
       </select>
+      <label for="leaderboardType">Type: </label>
+      <select id="leaderboardType">
+        <option value="players">Players</option>
+        <option value="teams">Teams</option>
+      </select>
       <label for="leaderboardSource">Leaderboard: </label>
       <select id="leaderboardSource">
         <option value="archive">CSV archive</option>
@@ -76,7 +81,9 @@
   <script>
     const season56Archive = 'csv_archive/nitrotype_season_leaderboard_20250504.csv';
     const season56Filtered = 'csv_archive/nitrotype_season_leaderboard_season_56_filtered.csv';
+    const season56Teams = 'csv_archive/nitrotype_team_leaderboard_20250504.csv';
     const season67Archive = 'csv_archive/nitrotype_season_leaderboard_season_67.csv';
+    const season67Teams = 'csv_archive/nitrotype_team_leaderboard_season_67.csv';
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
@@ -84,60 +91,88 @@
     async function loadLeaderboard() {
       const message = document.getElementById('message');
       const season = Number(document.getElementById('seasonSelector').value);
+      const type = document.getElementById('leaderboardType').value;
       document.getElementById('season67Disclaimer').hidden = season !== 67;
       if ($.fn.DataTable.isDataTable('#leaderboard')) {
         $('#leaderboard').DataTable().destroy();
       }
       $('#leaderboard tbody').empty();
-      message.textContent = `Loading Season ${season} leaderboard...`;
+      $('#leaderboard thead').html(type === 'teams'
+        ? '<tr><th>Place</th><th>Team</th><th>Total Points</th><th>Racers</th><th>Races</th></tr>'
+        : '<tr><th>Place</th><th>Racer</th><th>Points</th><th>WPM</th><th>%</th><th>Races</th><th>PPR</th><th>Team</th></tr>');
+      message.textContent = `Loading Season ${season} ${type} leaderboard...`;
       const filtered = season === 56 && document.getElementById('leaderboardSource').value === 'filtered';
-      const url = season === 67
-        ? season67Archive
-        : filtered ? season56Filtered : season56Archive;
+      const url = type === 'teams'
+        ? (season === 67 ? season67Teams : season56Teams)
+        : (season === 67
+          ? season67Archive
+          : filtered ? season56Filtered : season56Archive);
       try {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`Could not load leaderboard data (${response.status}).`);
         const result = Papa.parse(await response.text(), { header: true, skipEmptyLines: true });
         if (result.errors.length) throw new Error(result.errors[0].message);
-        const rows = result.data
-          .filter(row => row.Username || row.ProfileLink)
-          .sort((a, b) => Number(b.Points) - Number(a.Points))
-          .map((row, index) => ({
-            ...row,
-            rank: index + 1,
-            points: Number(row.Points) || 0,
-            speed: Number(row.Speed) || 0,
-            accuracy: Number(row.Accuracy) || 0,
-            races: Number(row.Races) || 0,
-            pointsPerRace: Number(row.Races) ? Number(row.Points) / Number(row.Races) : 0
-          }));
+        const rows = type === 'teams'
+          ? result.data
+            .filter(row => row.Team)
+            .sort((a, b) => Number(b.TotalPoints) - Number(a.TotalPoints))
+            .map((row, index) => ({
+              rank: index + 1,
+              team: row.Team,
+              points: Number(row.TotalPoints) || 0,
+              racers: Number(row.Racers) || 0,
+              races: Number(row.Races) || 0
+            }))
+          : result.data
+            .filter(row => row.Username || row.ProfileLink)
+            .sort((a, b) => Number(b.Points) - Number(a.Points))
+            .map((row, index) => ({
+              ...row,
+              rank: index + 1,
+              points: Number(row.Points) || 0,
+              speed: Number(row.Speed) || 0,
+              accuracy: Number(row.Accuracy) || 0,
+              races: Number(row.Races) || 0,
+              pointsPerRace: Number(row.Races) ? Number(row.Points) / Number(row.Races) : 0
+            }));
         $('#leaderboard').DataTable({
           data: rows,
           pageLength: 100,
           order: [[2, 'desc']],
           columnDefs: [{ targets: '_all', orderSequence: ['desc', 'asc'] }],
           dom: '<"top"lf>rt<"bottom"ip>',
-          columns: [
-            { data: 'rank' },
-            {
-              data: null,
-              render: row => {
-                const profileMatch = (row.ProfileLink || '').trim().match(/\/racer\/([^/?#\s]+)/i);
-                const username = profileMatch ? profileMatch[1] : (row.Username || '');
-                return `<a href="https://www.nitrotype.com/racer/${encodeURIComponent(username)}" target="_blank" rel="noopener" style="color:#4aa3df;font-weight:600">${escapeHtml(row.DisplayName || username || 'Unknown')}</a>
-                  <br><span class="subtitle">"${escapeHtml(row.Title || 'No Title')}"</span>`;
-              }
-            },
-            { data: 'points', render: (data, type) => type === 'display' ? Math.round(data).toLocaleString() : data },
-            { data: 'speed', render: data => Number(data).toFixed(2) },
-            { data: 'accuracy', render: data => Number(data).toFixed(2) },
-            { data: 'races', render: (data, type) => type === 'display' ? data.toLocaleString() : data },
-            { data: 'pointsPerRace', render: (data, type) => type === 'display' ? data.toFixed(2) : data },
-            { data: 'Team', render: team => escapeHtml(team || '') }
-          ],
+          columns: type === 'teams'
+            ? [
+              { data: 'rank' },
+              {
+                data: 'team',
+                render: team => `<a href="https://www.nitrotype.com/team/${encodeURIComponent(team)}" target="_blank" rel="noopener" style="color:#6fcc7c;font-weight:600">${escapeHtml(team)}</a>`
+              },
+              { data: 'points', render: (data, renderType) => renderType === 'display' ? Math.round(data).toLocaleString() : data },
+              { data: 'racers', render: (data, renderType) => renderType === 'display' ? data.toLocaleString() : data },
+              { data: 'races', render: (data, renderType) => renderType === 'display' ? data.toLocaleString() : data }
+            ]
+            : [
+              { data: 'rank' },
+              {
+                data: null,
+                render: row => {
+                  const profileMatch = (row.ProfileLink || '').trim().match(/\/racer\/([^/?#\s]+)/i);
+                  const username = profileMatch ? profileMatch[1] : (row.Username || '');
+                  return `<a href="https://www.nitrotype.com/racer/${encodeURIComponent(username)}" target="_blank" rel="noopener" style="color:#4aa3df;font-weight:600">${escapeHtml(row.DisplayName || username || 'Unknown')}</a>
+                    <br><span class="subtitle">"${escapeHtml(row.Title || 'No Title')}"</span>`;
+                }
+              },
+              { data: 'points', render: (data, renderType) => renderType === 'display' ? Math.round(data).toLocaleString() : data },
+              { data: 'speed', render: data => Number(data).toFixed(2) },
+              { data: 'accuracy', render: data => Number(data).toFixed(2) },
+              { data: 'races', render: (data, renderType) => renderType === 'display' ? data.toLocaleString() : data },
+              { data: 'pointsPerRace', render: (data, renderType) => renderType === 'display' ? data.toFixed(2) : data },
+              { data: 'Team', render: team => escapeHtml(team || '') }
+            ],
           initComplete: () => { message.textContent = ''; }
         });
-        if (!rows.length) message.textContent = `No Season ${season} racers were found in this data source.`;
+        if (!rows.length) message.textContent = `No Season ${season} ${type} were found in this data source.`;
       } catch (error) {
         console.error('Error loading historical leaderboard:', error);
         message.textContent = error.message;
@@ -157,9 +192,18 @@
       }
     }
 
-    document.getElementById('seasonSelector').addEventListener('change', () => {
+    function syncLeaderboardControls() {
       const isSeason56 = document.getElementById('seasonSelector').value === '56';
-      document.getElementById('leaderboardSource').disabled = !isSeason56;
+      const isTeams = document.getElementById('leaderboardType').value === 'teams';
+      document.getElementById('leaderboardSource').disabled = !isSeason56 || isTeams;
+    }
+
+    document.getElementById('seasonSelector').addEventListener('change', () => {
+      syncLeaderboardControls();
+      loadLeaderboard();
+    });
+    document.getElementById('leaderboardType').addEventListener('change', () => {
+      syncLeaderboardControls();
       loadLeaderboard();
     });
     document.getElementById('leaderboardSource').addEventListener('change', loadLeaderboard);
