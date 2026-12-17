@@ -7,61 +7,14 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
-# Your full TEAM_TAGS list here…
 TEAM_TAGS = [
-    "PR2W", "NTPD1", "SSH", "BEEHVE", "RFTP", "S0RC", "TCHR", "NTO", "P1RE",
-    "CAM0", "NCT", "PSR", "N8TE", "FASZ", "SER", "T0WER", "ZH", "LOVGOD", "DLX",
-    "RVNT", "RIV4L", "FAM3", "RZ", "EXOTIC", "RI5E", "VFU", "SNTL", "SAIL", "HONT",
-    "NTRS34", "NTT", "T3X5", "ST0RM", "DUAL", "AMPX", "TNGN", "ZSH", "VLN",
-    "CATPLT", "4CU", "BRAVE", "NS7", "WTRMN", "AL0N3D", "NI1TRO", "LOFH", "DIV1",
-    "NTW", "LLJ4R", "UNREST", "NGREEN", "TRUST", "GSGMWO", "LSH", "HZE", "BAYLOR",
-    "OVCR", "LTC", "SG1MAS", "XWX", "FERARI", "DCPTCN", "RL1", "RL", "AL3", "HELIUM",
-    "NTP444", "SSNAKS", "NHS", "DOGGIS", "2S", "ESTER", "ASPN", "50I", "MED13L",
-    "FLAGZ", "W2V", "WPMWPM", "SZM", "4EP", "TGNM", "ZTAGZ", "PIGFLY", "KR0W",
-    "TOTUF7", "F0J", "D4RKER", "TALK", "VXL", "LE4GUE", "TWO", "FUZHOU", "SK4P", "VTI",
-    "GLZ", "B0MBA", "KAPOK", "ERC", "SPRME", "BMW", "NT20", "NT", "CYCV", "PTB", "XS9",
-    "KBSM", "190IQ", "FRLB", "ZER0SE", "PR2WX", "CZBZ", "M1NE", "NTM", "MEYBO",
-    "LXW", "ZH", "SPRINT", "EMZ", "BMW", "TVX", "YE1LOW", "B4HL", "LEDIHH", "1BESTW", "ALFJ",
-    "GOATOG", "BEES", "A3", "BR34K", "792231", "IQ200", "FOX109", "REB3LS", "LDZ",
-    "OER", "1STRED", "EXTRME", "SEDYKO", "BRICS", "P1RE", "LEGNDS", "170MPH",
-    "FORKS", "VKS", "YADLRS", "JEDI1", "FG4", "WAMDOO", "201030",
-    "HAC33R", "SPDLM", "UNSCF", "CHONT", "VG", "F1ERCE", "TYZ", "EMP1R3", "WP", "TMW",
-    "XMVP", "HFE", "TVM", "IR", "AV", "XBTP", "42712", "TDTY",
-    "FERAL", "MEYBO", "LZNT", "XIII", "KNTT", "FTHM", "L3JENS", "C0NQUE", "BAR0NS",
-    "WERTQY", "TFV", "WP", "QC", "IR", "PIRC", "FTHM", "1STRED", "FFS", "RR", "VIELLE", "VS",
-    "SWF", "CAT4", "NTY", "CS", "TMW", "ZL", "SBD2", "TXT", "EMPERR", "LWRK", "NCNT",
-    "ECS", "L3JENS", "NTA", "NTA3", "NTA4", "BKYS", "DANCE2", "WPJR", "GLXM", "BPR",
-    "USP", "T2V", "J2W", "ENMP", "NXC", "ULZ", "F1F2F3", "CR7LEG", "DANATK", "VRSN", 
-    "PAWS", "AGNCY", "100DEV", "M4NTA", "CR0WN5", "DYN", "QX", "P20W", "WD5", "HYP3Z", 
-    "SPRIT3", "EL1TE", "SEMI", "DKC", "DASDAE", "HFCASH", "EXCEDE", "OWLS99", "0CE8N", 
-    "COMP5", "FZH", "BEGO0D", "MMM0", "DIRTH", "LE9ND", "NTGX", "SNOOPY", "SHIBA", "EG", 
-    "CR1", "VTU", "MTC2", "NWH", "PAND96", "EOP", "FTINT", "DSNT", "WUPS", "DOG", "DOGEE", 
-    "DTR", "GRZ", "LERS", "M0AN", "I9", "ZEEK", "USAAT", "LR7", "NTWA", "GODM", "GZRS", "DUCCK", 
-    "4J", "PALICE", "IBM", "QWST", "DYZ", "DB35T", "TEZLA", "FIAMES", "IMT", "NVSEAL", "NTPTS", 
-    "BE3ST1", "NZV", "DDFR", "3X0T15", "XLUVX", "PRETZE", "H0LY", "FS1", "SSME", "GENRAC", 
-    "HDIK96", "WBMS12", "UFOUFO", "AURA80", "ON", "FVRSMR", "911000", "DRICE", "DAGRUP", 
-    "THEIBD", "R1F", "FAM3", "CZBZ", "TOPGOD", "ENTE", "NBX", "DF4", "PRZ", "DBP", "NVSEAL", 
-    "NTBT", "TNN", "DRSQ", "L3JENS",
-    "12AMS", "1710", "3PEAT", "3Q", "4X", "A2T", "AC3R", "AC3R5",
-    "ADRAGO", "AKP", "APOC", "ARMD", "B2T", "BETRAY", "BFNM", "BLZ",
-    "BN8", "BN8OLD", "BXR", "C0", "CBPT", "CCTV", "CLACK", "CNTRL",
-    "CR33PY", "CX", "D1RE", "DAWN", "DAWN2", "DG3", "DMP", "DR1FTX",
-    "DRPT", "E10", "EAZYES", "EI", "ELV", "ESC", "ESOUP", "EVOQ",
-    "FBSLCH", "FCAL", "FL4ME5", "FLOWW", "GMOTPR", "GRAF", "GUEST", "HELIOS",
-    "HPD", "HV", "IGL", "IM4GOD", "IMTR", "IPX", "ITYPE2", "JRXC",
-    "KEYCAT", "KITTYI", "KU", "KZ", "LDR", "LEROY", "LUXRY", "M0ON",
-    "M1", "M3LT", "MAX", "MDTP", "MEL0DY", "ML", "MTX", "NDV",
-    "NH", "NMV", "NOHOPE", "NSA", "NT4R0S", "NTC", "NTCORE", "NTECHU",
-    "NTHP", "NTN", "NTPD2", "NTR", "NTRO", "NTV3", "NU", "NVTX",
-    "OCE8N", "OVRMEN", "P1", "PCHS1", "PLOFE", "PR7", "PRAI5E", "PVPSMP",
-    "QXI", "R1S1NG", "REMEDY", "RVNT2", "RWD", "S0CCER", "S4LT", "S4RRSS",
-    "SANCTM", "SENZ", "SHERPA", "SMASHO", "SSHR", "SUMMA", "SVC", "SVRN",
-    "SWD", "SYNCH", "TALE", "TBZ", "TCHK", "TESM", "THB0S", "THISKS",
-    "TMRW", "TTT0", "TWCLUB", "TYPIS", "VL", "VLCTY", "VT", "W4C",
-    "WAMZ", "WEALTH", "WIZ17", "WTTC", "WYV", "XI", "XNTZ", "XTM",
-    "XW", "YALE", "YSOEZ", "YT", "ZK", "ZNTH"
+    "AKP", "BEEHVE", "BFNM", "BN8", "CR33PY", "CX", "DAWN", "EI",
+    "ESOUP", "FLOWW", "GMOTPR", "GUEST", "HYP3Z", "IPX", "ITYPE2", "KEYCAT",
+    "KU", "MAX", "MTX", "NH", "NOHOPE", "NTCORE", "NTN", "NTPD1",
+    "NTRO", "OCE8N", "P1RE", "PR2W", "PVPSMP", "R1S1NG", "RFTP", "RL",
+    "RWD", "S0RC", "SSH", "SUMMA", "SVC", "SZM", "TALK", "TBZ",
+    "TCHR", "TFV", "THB0S", "VL", "VLCTY", "XNTZ", "ZSH"
 ]
-TEAM_TAGS = sorted(list(set(TEAM_TAGS)), key=TEAM_TAGS.index)
 
 SEASON_START = datetime(2026, 12, 6, 13, tzinfo=ZoneInfo("America/Denver"))
 SEASON_END = datetime(2027, 1, 10, 10, tzinfo=ZoneInfo("America/Denver"))
