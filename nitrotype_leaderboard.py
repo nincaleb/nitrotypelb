@@ -318,10 +318,15 @@ def main():
             observations.append((tag, member))
 
     failed_teams = [tag for tag in TEAM_TAGS if tag not in fetched_teams]
-    if failed_teams:
+    if not fetched_teams:
         raise RuntimeError(
-            f"Failed to fetch {len(failed_teams)} of {len(TEAM_TAGS)} teams; "
-            f"refusing to publish a partial leaderboard: {', '.join(failed_teams)}"
+            f"Failed to fetch any of {len(TEAM_TAGS)} teams; "
+            f"leaderboard state was not changed: {', '.join(failed_teams)}"
+        )
+    if failed_teams:
+        print(
+            f"Warning: failed to fetch {len(failed_teams)} of {len(TEAM_TAGS)} teams; "
+            f"skipping: {', '.join(failed_teams)}"
         )
     if not observations:
         raise RuntimeError("No racer records were found; leaderboard state was not changed.")
