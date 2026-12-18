@@ -12,6 +12,7 @@ import nitrotype_leaderboard as leaderboard
 
 class LeaderboardTests(unittest.TestCase):
     def setUp(self):
+        self.current_season = leaderboard.load_season_schedule()["current"]["season"]
         self.member = {
             "userID": 42,
             "username": "racer",
@@ -25,7 +26,7 @@ class LeaderboardTests(unittest.TestCase):
         }
 
     def test_first_update_baselines_then_accumulates_deltas(self):
-        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        state = leaderboard.empty_state(self.current_season)
         leaderboard.update_state(state, [("P1RE", self.member)], {"P1RE"}, False)
         self.assertEqual(state["racers"]["42"]["totals"]["played"], 0)
 
@@ -39,7 +40,7 @@ class LeaderboardTests(unittest.TestCase):
         self.assertEqual(teams[0]["Races"], 4)
 
     def test_left_racer_credit_persists_and_returning_racer_is_rebased(self):
-        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        state = leaderboard.empty_state(self.current_season)
         leaderboard.update_state(state, [("P1RE", self.member)], {"P1RE"}, False)
         updated = {**self.member, "played": 104, "secs": 1300, "typed": 6500, "errs": 80}
         leaderboard.update_state(state, [("P1RE", updated)], {"P1RE"}, True)
@@ -51,7 +52,7 @@ class LeaderboardTests(unittest.TestCase):
         self.assertEqual(leaderboard.build_leaderboards(state)[1][0]["Races"], 4)
 
     def test_team_switch_keeps_one_racer_and_moves_new_deltas(self):
-        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        state = leaderboard.empty_state(self.current_season)
         leaderboard.update_state(state, [("P1RE", self.member)], {"P1RE"}, False)
         first_update = {**self.member, "played": 104, "secs": 1300, "typed": 6500, "errs": 80}
         leaderboard.update_state(state, [("P1RE", first_update)], {"P1RE"}, True)
@@ -67,7 +68,7 @@ class LeaderboardTests(unittest.TestCase):
         self.assertEqual(team_races, {"P1RE": 4, "ZH": 2})
 
     def test_period_leaderboards_use_utc_calendar_and_rolling_windows(self):
-        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        state = leaderboard.empty_state(self.current_season)
         baseline_time = datetime(2026, 12, 9, 23, 50, tzinfo=timezone.utc)
         leaderboard.update_state(
             state, [("P1RE", self.member)], {"P1RE"}, False, baseline_time
@@ -112,6 +113,38 @@ class LeaderboardTests(unittest.TestCase):
         self.assertEqual(monthly_players[0]["Races"], 18)
         self.assertEqual(monthly_teams[0]["Races"], 18)
         self.assertEqual(monthly_teams[0]["Racers"], 1)
+
+    def test_period_history_keeps_updating_after_season_cutoff(self):
+        state = leaderboard.empty_state(self.current_season)
+        mountain = ZoneInfo("America/Denver")
+        before_end = datetime(2027, 1, 10, 9, 50, tzinfo=mountain)
+        after_end = datetime(2027, 1, 10, 10, 10, tzinfo=mountain)
+        leaderboard.update_state(
+            state, [("P1RE", self.member)], {"P1RE"}, False, before_end
+        )
+        leaderboard.update_state(
+            state,
+            [("P1RE", {**self.member, "played": 105})],
+            {"P1RE"},
+            False,
+            after_end,
+            collect_history=True
+        )
+        next_season = leaderboard.load_season_schedule()["next"]["season"]
+        rolled_state = leaderboard.seed_next_season(
+            [("P1RE", {**self.member, "played": 105})],
+            next_season,
+            state["history"]
+        )
+
+        self.assertEqual(leaderboard.build_leaderboards(state)[0], [])
+        self.assertEqual(leaderboard.build_leaderboards(rolled_state)[0], [])
+        self.assertEqual(
+            leaderboard.build_period_leaderboards(
+                rolled_state, "rolling24h", after_end
+            )[0][0]["Races"],
+            5
+        )
 
     def test_car_asset_hue_matches_site_example(self):
         self.assertEqual(
@@ -173,15 +206,18 @@ class LeaderboardTests(unittest.TestCase):
         after_end = datetime(2027, 1, 10, 10, 1, tzinfo=mountain)
         rollover = datetime(2027, 1, 10, 13, 0, tzinfo=mountain)
 
-        self.assertFalse(leaderboard.is_tracking_time(before_start, 67))
-        self.assertTrue(leaderboard.is_tracking_time(at_start, 67))
-        self.assertTrue(leaderboard.is_tracking_time(at_end, 67))
-        self.assertFalse(leaderboard.is_tracking_time(after_end, 67))
-        self.assertFalse(leaderboard.is_tracking_time(after_end, 68))
-        self.assertTrue(leaderboard.is_tracking_time(rollover, 68))
+        current_season = self.current_season
+        next_season = leaderboard.load_season_schedule()["next"]["season"]
+        self.assertFalse(leaderboard.is_tracking_time(before_start, current_season))
+        self.assertTrue(leaderboard.is_tracking_time(at_start, current_season))
+        self.assertFalse(leaderboard.is_tracking_time(at_end, current_season))
+        self.assertFalse(leaderboard.is_tracking_time(after_end, current_season))
+        self.assertFalse(leaderboard.is_tracking_time(after_end, next_season))
+        self.assertTrue(leaderboard.is_tracking_time(rollover, next_season))
 
     def test_main_processes_all_members_without_external_filter(self):
-        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        state = leaderboard.empty_state(self.current_season)
+        schedule = leaderboard.load_season_schedule()
         additional_member = {**self.member, "userID": 43, "username": "additional-racer"}
 
         with (
@@ -193,6 +229,7 @@ class LeaderboardTests(unittest.TestCase):
             ),
             patch.object(leaderboard, "get_json") as get_json,
             patch.object(leaderboard, "load_state", return_value=state),
+            patch.object(leaderboard, "load_season_schedule", return_value=schedule),
             patch.object(leaderboard, "write_current_files"),
             patch.object(leaderboard, "save_state") as save_state,
         ):
@@ -203,8 +240,43 @@ class LeaderboardTests(unittest.TestCase):
         saved_state = save_state.call_args.args[0]
         self.assertEqual(set(saved_state["racers"]), {"42", "43"})
 
+    def test_main_keeps_period_updates_after_season_cutoff(self):
+        state = leaderboard.empty_state(self.current_season)
+        mountain = ZoneInfo("America/Denver")
+        leaderboard.update_state(
+            state, [("P1RE", self.member)], {"P1RE"}, False,
+            datetime(2027, 1, 10, 9, 0, tzinfo=mountain)
+        )
+        schedule = leaderboard.load_season_schedule()
+
+        with (
+            patch.object(leaderboard, "TEAM_TAGS", ["P1RE"]),
+            patch.object(leaderboard, "fetch_team_members", return_value=[
+                {**self.member, "played": 105}
+            ]),
+            patch.object(leaderboard, "datetime") as mock_datetime,
+            patch.object(leaderboard, "load_season_schedule", return_value=schedule),
+            patch.object(leaderboard, "load_state", return_value=state),
+            patch.object(leaderboard, "write_current_files"),
+            patch.object(leaderboard, "save_state") as save_state,
+        ):
+            mock_datetime.now.return_value = datetime(
+                2027, 1, 10, 10, 10, tzinfo=mountain
+            )
+            leaderboard.main()
+
+        saved_state = save_state.call_args.args[0]
+        self.assertEqual(saved_state["racers"]["42"]["totals"]["played"], 0)
+        self.assertEqual(
+            leaderboard.build_period_leaderboards(
+                saved_state, "rolling24h", datetime(2027, 1, 10, 10, 10, tzinfo=mountain)
+            )[0][0]["Races"],
+            5
+        )
+
     def test_main_publishes_successful_teams_when_a_team_fetch_fails(self):
-        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        state = leaderboard.empty_state(self.current_season)
+        schedule = leaderboard.load_season_schedule()
         leaderboard.update_state(state, [("KU", self.member)], {"KU"}, False)
         p1re_member = {**self.member, "userID": 43, "username": "another-racer"}
 
@@ -216,6 +288,7 @@ class LeaderboardTests(unittest.TestCase):
             ),
             patch.object(leaderboard, "datetime") as mock_datetime,
             patch.object(leaderboard, "load_state", return_value=state),
+            patch.object(leaderboard, "load_season_schedule", return_value=schedule),
             patch.object(leaderboard, "write_current_files"),
             patch.object(leaderboard, "save_state") as save_state,
         ):

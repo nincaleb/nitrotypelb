@@ -21,10 +21,7 @@ TEAM_TAGS = [
     "ESC", "NMV", "YSOEZ", "TTT0", "TOPGOD", "E10", "IBM", "GUEST", "WEALTH", "ZSH"
 ]
 
-SEASON_START = datetime(2026, 12, 6, 13, tzinfo=ZoneInfo("America/Denver"))
-SEASON_END = datetime(2027, 1, 10, 10, tzinfo=ZoneInfo("America/Denver"))
-SEASON_ARCHIVE_AT = datetime(2027, 1, 10, 13, tzinfo=ZoneInfo("America/Denver"))
-INITIAL_SEASON = 67
+SCHEDULE_FILE = "season_schedule.json"
 STATE_FILE = "leaderboard_state.json"
 COUNTERS = ("played", "secs", "typed", "errs")
 PLAYER_COLUMNS = (
@@ -66,9 +63,42 @@ def log(message):
 
 
 def is_tracking_time(now, season):
-    if season == INITIAL_SEASON:
-        return SEASON_START <= now <= SEASON_END
-    return season > INITIAL_SEASON and now >= SEASON_ARCHIVE_AT
+    schedule = load_season_schedule()
+    season_schedule = next(
+        (entry for entry in (schedule["current"], schedule["next"])
+         if entry["season"] == season),
+        None
+    )
+    if season_schedule is None:
+        raise ValueError(f"Season {season} is not in {SCHEDULE_FILE}")
+    return season_schedule["start"] <= now < season_schedule["end"]
+
+
+def load_season_schedule():
+    with open(SCHEDULE_FILE, encoding="utf-8") as schedule_file:
+        schedule = json.load(schedule_file)
+    if not isinstance(schedule, dict) or not isinstance(schedule.get("timezone"), str):
+        raise ValueError(f"{SCHEDULE_FILE} has an invalid structure")
+
+    zone = ZoneInfo(schedule["timezone"])
+    for label in ("current", "next"):
+        entry = schedule.get(label)
+        if not isinstance(entry, dict) or not isinstance(entry.get("season"), int):
+            raise ValueError(f"{SCHEDULE_FILE} has an invalid {label} season")
+        try:
+            entry["start"] = datetime.fromisoformat(entry["start"]).replace(tzinfo=zone)
+            entry["end"] = datetime.fromisoformat(entry["end"]).replace(tzinfo=zone)
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(
+                f"{SCHEDULE_FILE} has invalid {label} season dates"
+            ) from error
+        if entry["start"] >= entry["end"]:
+            raise ValueError(f"{SCHEDULE_FILE} {label} season must end after it starts")
+    if schedule["next"]["season"] != schedule["current"]["season"] + 1:
+        raise ValueError(f"{SCHEDULE_FILE} seasons must be consecutive")
+    if schedule["next"]["start"] <= schedule["current"]["end"]:
+        raise ValueError(f"{SCHEDULE_FILE} next season must start after current season ends")
+    return schedule
 
 
 def car_image_url(car_id, hue_angle):
@@ -154,7 +184,7 @@ def empty_state(season):
 
 def load_state():
     if not os.path.exists(STATE_FILE):
-        return empty_state(INITIAL_SEASON)
+        return empty_state(load_season_schedule()["current"]["season"])
     with open(STATE_FILE, encoding="utf-8") as state_file:
         state = json.load(state_file)
     if not isinstance(state.get("racers"), dict) or not isinstance(state.get("season"), int):
@@ -183,7 +213,12 @@ def new_racer_record(member, team_tag, counters):
     }
 
 
-def update_state(state, observations, fetched_teams, collect_deltas, now=None):
+def update_state(
+    state, observations, fetched_teams, collect_deltas, now=None,
+    collect_history=None
+):
+    if collect_history is None:
+        collect_history = collect_deltas
     racers = state["racers"]
     seen_ids = set()
     history_changes = []
@@ -220,12 +255,12 @@ def update_state(state, observations, fetched_teams, collect_deltas, now=None):
             )
             for key in COUNTERS:
                 team_totals[key] += deltas[key]
-            if any(deltas.values()):
-                history_changes.append([
-                    user_id,
-                    team_tag,
-                    *(deltas[key] for key in COUNTERS)
-                ])
+        if collect_history and any(deltas.values()):
+            history_changes.append([
+                user_id,
+                team_tag,
+                *(deltas[key] for key in COUNTERS)
+            ])
 
         record["profile"] = member
         record["last"] = counters
@@ -238,7 +273,7 @@ def update_state(state, observations, fetched_teams, collect_deltas, now=None):
             record["active"] = False
 
     state["initialized"] = True
-    if collect_deltas:
+    if collect_history:
         timestamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         retention_cutoff = int((timestamp - HISTORY_RETENTION).timestamp())
         rolling_cutoff = int(
@@ -454,9 +489,10 @@ def write_current_files(state, now):
     log("Wrote daily snapshots, current_season.json, and timestamp.txt")
 
 
-def seed_next_season(observations, season):
+def seed_next_season(observations, season, history=None):
     state = empty_state(season)
     state["initialized"] = True
+    state["history"] = history or []
     for team_tag, member in observations:
         user_id = str(member.get("userID") or "")
         if user_id:
@@ -469,6 +505,7 @@ def seed_next_season(observations, season):
 def main():
     run_started = time.monotonic()
     now = datetime.now(ZoneInfo("America/Denver"))
+    schedule = load_season_schedule()
     observations = []
     fetched_teams = set()
     log(f"Starting leaderboard update: fetching {len(TEAM_TAGS)} teams")
@@ -511,18 +548,28 @@ def main():
         f"Loaded season {state['season']} state "
         f"({len(state['racers'])} racers, {len(state.get('history', []))} history entries)"
     )
-    if now >= SEASON_ARCHIVE_AT and state["season"] == INITIAL_SEASON:
+    if (
+        state["season"] == schedule["current"]["season"]
+        and now >= schedule["next"]["start"]
+    ):
         log("Archiving the completed season and preparing the next season")
         write_current_files(state, now)
-        state = seed_next_season(observations, INITIAL_SEASON + 1)
+        state = seed_next_season(
+            observations, schedule["next"]["season"], state.get("history")
+        )
     else:
         collect_deltas = state["initialized"] and is_tracking_time(now, state["season"])
+        collect_history = state["initialized"]
         log(
             f"Updating season {state['season']} state "
-            f"({len(state['racers'])} existing racers; collect_deltas={collect_deltas})"
+            f"({len(state['racers'])} existing racers; "
+            f"collect_deltas={collect_deltas}, collect_history={collect_history})"
         )
         state_update_started = time.monotonic()
-        update_state(state, observations, fetched_teams, collect_deltas, now)
+        update_state(
+            state, observations, fetched_teams, collect_deltas, now,
+            collect_history
+        )
         log(
             f"Finished state update in {time.monotonic() - state_update_started:.1f}s "
             f"({len(state['racers'])} racers, {len(state.get('history', []))} history entries)"

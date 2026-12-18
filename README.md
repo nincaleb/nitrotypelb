@@ -26,7 +26,7 @@ This repository fetches NitroType team-member stats and displays seasonal player
 - **Calculations:**  
   - The first successful run stores a baseline without adding racers to the leaderboard.
   - Later runs add changes in `played`, `secs`, `typed`, and `errs`; new racers are baselined on their first update.
-  - Every tracked update saves timestamped stat deltas in `leaderboard_state.json`. Deltas older than seven days are compacted by UTC day; 35 days are retained for period calculations.
+  - Every successful update saves timestamped stat deltas in `leaderboard_state.json`. Season totals stop accumulating at the configured season end; period history continues updating and is carried into the next season. Deltas older than seven days are compacted by UTC day; 35 days are retained for period calculations.
   - **Accuracy:** Calculated from the season's character and error deltas as `(typed - errs) / typed`.
   - **Speed (WPM):** Calculated from the season's typed-character and elapsed-second deltas.
   - Team totals sum each racer's season deltas; completed contributions remain with the team if the racer leaves.
@@ -38,7 +38,7 @@ This repository fetches NitroType team-member stats and displays seasonal player
   The player and team pages default to the season leaderboard and offer the current UTC hour, rolling 24 hours, current UTC day, current UTC week (Monday start), rolling 7 days, and current UTC month. The period CSVs are refreshed on every successful updater run.
 
 - **Season schedule:**
-  Season 67 starts December 6, 2026 at 1:00 PM MST and ends January 10, 2027 at 10:00 AM MST. The January 10, 1:00 PM MST run archives it and starts season 68.
+  Edit `season_schedule.json` to configure the current and next season start/end times in the `America/Denver` timezone. At the next season's start, the current season is archived and the next season begins. The workflow runs hourly, refreshing period leaderboards even when seasonal totals are paused.
 
 - **Historic data:**
   The Historic Leaderboards page provides season 56 player and team leaderboard data, including the original season 56 CSV archives and supplied filtered player CSV. Season 67 becomes available there when it is archived.
@@ -67,6 +67,7 @@ This repository fetches NitroType team-member stats and displays seasonal player
 
 - `README.md` – This file.
 - `nitrotype_leaderboard.py` – Python script for fetching and processing NitroType data.
+- `season_schedule.json` – Editable current and next season numbers, start times, end times, and timezone.
 - `index.html` – Player leaderboard webpage.
 - `teams.html` – Team leaderboard webpage.
 - `historic_leaderboards.html` – Season 56 original and filtered leaderboard.
