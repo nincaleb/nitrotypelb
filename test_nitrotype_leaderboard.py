@@ -141,18 +141,41 @@ class LeaderboardTests(unittest.TestCase):
         saved_state = save_state.call_args.args[0]
         self.assertEqual(set(saved_state["racers"]), {"42", "43"})
 
-    def test_main_refuses_to_publish_when_any_team_fetch_fails(self):
+    def test_main_publishes_successful_teams_when_a_team_fetch_fails(self):
+        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        leaderboard.update_state(state, [("KU", self.member)], {"KU"}, False)
+        p1re_member = {**self.member, "userID": 43, "username": "another-racer"}
+
         with (
             patch.object(leaderboard, "TEAM_TAGS", ["P1RE", "KU"]),
             patch.object(
                 leaderboard, "fetch_team_members",
-                side_effect=[[self.member], None]
+                side_effect=[[p1re_member], None]
             ),
+            patch.object(leaderboard, "datetime") as mock_datetime,
+            patch.object(leaderboard, "load_state", return_value=state),
+            patch.object(leaderboard, "write_current_files"),
+            patch.object(leaderboard, "save_state") as save_state,
+        ):
+            mock_datetime.now.return_value = datetime(
+                2026, 12, 17, 12, tzinfo=ZoneInfo("America/Denver")
+            )
+            leaderboard.main()
+
+        saved_state = save_state.call_args.args[0]
+        self.assertIn("43", saved_state["racers"])
+        self.assertIn("42", saved_state["racers"])
+        self.assertTrue(saved_state["racers"]["42"]["active"])
+
+    def test_main_does_not_publish_when_no_team_fetch_succeeds(self):
+        with (
+            patch.object(leaderboard, "TEAM_TAGS", ["P1RE", "KU"]),
+            patch.object(leaderboard, "fetch_team_members", return_value=None),
             patch.object(leaderboard, "load_state") as load_state,
             patch.object(leaderboard, "write_current_files") as write_current_files,
             patch.object(leaderboard, "save_state") as save_state,
         ):
-            with self.assertRaisesRegex(RuntimeError, "refusing to publish a partial"):
+            with self.assertRaisesRegex(RuntimeError, "Failed to fetch any"):
                 leaderboard.main()
 
         load_state.assert_not_called()

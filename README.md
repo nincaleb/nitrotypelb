@@ -20,6 +20,8 @@ This repository fetches NitroType team-member stats and displays seasonal player
 
 - **Data Fetching:**  
   Reads racer lifetime counters from `results.members` for each team in `TEAM_TAGS`.
+  If a team cannot be fetched after retries, it is skipped while successfully fetched teams are updated.
+  Failed teams are not treated as having lost their members, and no update is published if every team fetch fails.
 
 - **Calculations:**  
   - The first successful run stores a baseline without adding racers to the leaderboard.
