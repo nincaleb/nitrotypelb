@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from email.message import Message
 from urllib.error import HTTPError
 from unittest.mock import patch
@@ -63,6 +63,53 @@ class LeaderboardTests(unittest.TestCase):
         self.assertEqual(players[0]["Team"], "ZH")
         self.assertEqual(players[0]["Races"], 6)
         self.assertEqual(team_races, {"P1RE": 4, "ZH": 2})
+
+    def test_period_leaderboards_use_utc_calendar_and_rolling_windows(self):
+        state = leaderboard.empty_state(leaderboard.INITIAL_SEASON)
+        baseline_time = datetime(2026, 12, 9, 23, 50, tzinfo=timezone.utc)
+        leaderboard.update_state(
+            state, [("P1RE", self.member)], {"P1RE"}, False, baseline_time
+        )
+
+        updates = [
+            (10, datetime(2026, 12, 10, 0, 10, tzinfo=timezone.utc)),
+            (13, datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)),
+            (18, datetime(2026, 12, 18, 0, 10, tzinfo=timezone.utc))
+        ]
+        for races, updated_at in updates:
+            member = {**self.member, "played": 100 + races}
+            leaderboard.update_state(
+                state, [("P1RE", member)], {"P1RE"}, True, updated_at
+            )
+
+        now = datetime(2026, 12, 18, 0, 15, tzinfo=timezone.utc)
+        self.assertEqual(len(state["history"]), 3)
+        self.assertEqual(
+            leaderboard.build_period_leaderboards(state, "hourly", now)[0][0]["Races"],
+            5
+        )
+        self.assertEqual(
+            leaderboard.build_period_leaderboards(state, "daily", now)[0][0]["Races"],
+            5
+        )
+        self.assertEqual(
+            leaderboard.build_period_leaderboards(state, "rolling24h", now)[0][0]["Races"],
+            5
+        )
+        self.assertEqual(
+            leaderboard.build_period_leaderboards(state, "weekly", now)[0][0]["Races"],
+            8
+        )
+        self.assertEqual(
+            leaderboard.build_period_leaderboards(state, "rolling7d", now)[0][0]["Races"],
+            8
+        )
+        monthly_players, monthly_teams = leaderboard.build_period_leaderboards(
+            state, "monthly", now
+        )
+        self.assertEqual(monthly_players[0]["Races"], 18)
+        self.assertEqual(monthly_teams[0]["Races"], 18)
+        self.assertEqual(monthly_teams[0]["Racers"], 1)
 
     def test_car_asset_hue_matches_site_example(self):
         self.assertEqual(

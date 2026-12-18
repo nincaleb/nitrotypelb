@@ -145,6 +145,16 @@
       color: #fff !important;
       border: 1px solid #444 !important;
     }
+    .leaderboard-period {
+      display: block;
+      margin: 0 auto 16px;
+      padding: 8px 10px;
+      background: #333;
+      color: #fff;
+      border: 1px solid #4aa3df;
+      border-radius: 4px;
+      font: inherit;
+    }
 
     /* Pagination buttons */
     .dataTables_paginate .paginate_button {
@@ -253,6 +263,16 @@
       </a>
     </div>
     <div id="lastUpdated">Loading...</div>
+    <label for="leaderboardPeriod" class="subtitle">Leaderboard period</label>
+    <select id="leaderboardPeriod" class="leaderboard-period">
+      <option value="season">Season</option>
+      <option value="hourly">Current Hour (UTC)</option>
+      <option value="rolling24h">Rolling 24 Hours</option>
+      <option value="daily">Today (UTC)</option>
+      <option value="weekly">This Week (UTC)</option>
+      <option value="rolling7d">Rolling 7 Days</option>
+      <option value="monthly">This Month (UTC)</option>
+    </select>
     <p id="season67Disclaimer" class="disclaimer" hidden>
       <strong>Disclaimer:</strong> The Season 67 leaderboard does not include the first 11 days of the season and is not an official leaderboard.
     </p>
@@ -297,24 +317,8 @@
       document.getElementById('lastUpdated').textContent =
         `Season ${metadata.season} · Last updated (your local time): ${utcDate.toLocaleString()}`;
 
-      const csvResponse = await fetch(metadata.playersCsv);
-      if (!csvResponse.ok) throw new Error('Could not load the player leaderboard CSV.');
-      const results = Papa.parse(await csvResponse.text(), { header: true, skipEmptyLines: true });
-      if (results.errors.length) throw new Error(results.errors[0].message);
-
-      const rows = results.data.sort((a, b) => Number(b.Points) - Number(a.Points));
-      const processedData = rows.map((row, index) => ({
-        rank: index + 1,
-        ...row,
-        points: Number(row.Points) || 0,
-        speed: Number(row.Speed) || 0,
-        accuracy: Number(row.Accuracy) || 0,
-        races: Number(row.Races) || 0,
-        pointsPerRace: Number(row.Races) ? Number(row.Points) / Number(row.Races) : 0
-      }));
-
-      $('#leaderboard').DataTable({
-        data: processedData,
+      const table = $('#leaderboard').DataTable({
+        data: [],
         pageLength: 100,
         order: [[2, 'desc']],
         columnDefs: [{ targets: '_all', orderSequence: ['desc', 'asc'] }],
@@ -341,9 +345,58 @@
               ? `<a href="https://nitrotype.com/team/${encodeURIComponent(team)}" target="_blank" rel="noopener" style="color:#6fcc7c">${escapeHtml(team)}</a>`
               : ''
           }
-        ],
-        initComplete: () => { document.getElementById('message').textContent = ''; }
+        ]
       });
+
+      const periodLabels = {
+        season: 'Season',
+        hourly: 'Current Hour (UTC)',
+        rolling24h: 'Rolling 24 Hours',
+        daily: 'Today (UTC)',
+        weekly: 'This Week (UTC)',
+        rolling7d: 'Rolling 7 Days',
+        monthly: 'This Month (UTC)'
+      };
+      async function showPeriod(period) {
+        document.getElementById('season67Disclaimer').hidden =
+          Number(metadata.season) !== 67 || period !== 'season';
+        const files = metadata.leaderboards?.[period] || (period === 'season' ? {
+          playersCsv: metadata.playersCsv
+        } : null);
+        if (!files?.playersCsv) {
+          throw new Error('This leaderboard period is not available yet. It will appear after the next update.');
+        }
+        const response = await fetch(
+          `${files.playersCsv}?v=${encodeURIComponent(metadata.updatedAt || Date.now())}`,
+          { cache: 'no-store' }
+        );
+        if (!response.ok) throw new Error('Could not load the player leaderboard CSV.');
+        const results = Papa.parse(await response.text(), { header: true, skipEmptyLines: true });
+        if (results.errors.length) throw new Error(results.errors[0].message);
+        const rows = results.data.sort((a, b) => Number(b.Points) - Number(a.Points));
+        const processedData = rows.map((row, index) => ({
+          rank: index + 1,
+          ...row,
+          points: Number(row.Points) || 0,
+          speed: Number(row.Speed) || 0,
+          accuracy: Number(row.Accuracy) || 0,
+          races: Number(row.Races) || 0,
+          pointsPerRace: Number(row.Races) ? Number(row.Points) / Number(row.Races) : 0
+        }));
+        table.clear().rows.add(processedData).draw();
+        document.getElementById('message').textContent = '';
+        document.getElementById('lastUpdated').textContent =
+          `Season ${metadata.season} · ${periodLabels[period]} · Last updated (your local time): ${utcDate.toLocaleString()}`;
+      }
+
+      const periodSelect = document.getElementById('leaderboardPeriod');
+      periodSelect.addEventListener('change', () => {
+        showPeriod(periodSelect.value).catch(error => {
+          console.error('Error loading player leaderboard:', error);
+          document.getElementById('message').textContent = error.message;
+        });
+      });
+      await showPeriod(periodSelect.value);
     } catch (error) {
       console.error('Error loading leaderboard:', error);
       document.getElementById('message').textContent = error.message;
