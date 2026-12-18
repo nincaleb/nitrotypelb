@@ -2,7 +2,7 @@ import os
 import json
 import time
 import csv
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -32,6 +32,16 @@ PLAYER_COLUMNS = (
     "CarHueAngle", "CarImage", "Speed", "Races", "Points", "Accuracy", "Team"
 )
 TEAM_COLUMNS = ("Team", "TotalPoints", "Racers", "Races")
+PERIODS = {
+    "hourly": "hourly",
+    "rolling24h": "rolling_24h",
+    "daily": "daily",
+    "weekly": "weekly",
+    "rolling7d": "rolling_7d",
+    "monthly": "monthly",
+}
+HISTORY_RETENTION = timedelta(days=35)
+ROLLING_HISTORY_RETENTION = timedelta(days=7)
 
 
 def counter_values(member):
@@ -119,7 +129,8 @@ def empty_state(season):
     return {
         "season": season,
         "initialized": False,
-        "racers": {}
+        "racers": {},
+        "history": []
     }
 
 
@@ -130,6 +141,9 @@ def load_state():
         state = json.load(state_file)
     if not isinstance(state.get("racers"), dict) or not isinstance(state.get("season"), int):
         raise ValueError(f"{STATE_FILE} has an invalid structure")
+    state.setdefault("history", [])
+    if not isinstance(state["history"], list):
+        raise ValueError(f"{STATE_FILE} has an invalid history structure")
     return state
 
 
@@ -151,9 +165,10 @@ def new_racer_record(member, team_tag, counters):
     }
 
 
-def update_state(state, observations, fetched_teams, collect_deltas):
+def update_state(state, observations, fetched_teams, collect_deltas, now=None):
     racers = state["racers"]
     seen_ids = set()
+    history_changes = []
 
     for team_tag, member in observations:
         user_id = str(member.get("userID") or "")
@@ -187,6 +202,12 @@ def update_state(state, observations, fetched_teams, collect_deltas):
             )
             for key in COUNTERS:
                 team_totals[key] += deltas[key]
+            if any(deltas.values()):
+                history_changes.append([
+                    user_id,
+                    team_tag,
+                    *(deltas[key] for key in COUNTERS)
+                ])
 
         record["profile"] = member
         record["last"] = counters
@@ -199,57 +220,149 @@ def update_state(state, observations, fetched_teams, collect_deltas):
             record["active"] = False
 
     state["initialized"] = True
+    if collect_deltas:
+        timestamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        retention_cutoff = int((timestamp - HISTORY_RETENTION).timestamp())
+        rolling_cutoff = int(
+            (timestamp - ROLLING_HISTORY_RETENTION).timestamp()
+        )
+        recent_history = []
+        archived_by_day = {}
+        for entry_timestamp, changes in state["history"]:
+            if entry_timestamp < retention_cutoff:
+                continue
+            if entry_timestamp >= rolling_cutoff:
+                recent_history.append([entry_timestamp, changes])
+                continue
+            day_start = int(datetime.fromtimestamp(
+                entry_timestamp, timezone.utc
+            ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+            daily_changes = archived_by_day.setdefault(day_start, {})
+            for user_id, team_tag, *values in changes:
+                totals = daily_changes.setdefault(
+                    (user_id, team_tag), [0] * len(COUNTERS)
+                )
+                for index, value in enumerate(values):
+                    totals[index] += value
+
+        archived_history = [
+            [
+                day_start,
+                [[user_id, team_tag, *totals]
+                 for (user_id, team_tag), totals in daily_changes.items()]
+            ]
+            for day_start, daily_changes in archived_by_day.items()
+        ]
+        state["history"] = archived_history + recent_history
+        if history_changes:
+            state["history"].append([
+                int(timestamp.timestamp()),
+                history_changes
+            ])
 
 
 def build_leaderboards(state):
-    players = []
-    teams = {}
+    player_totals = {}
+    team_totals = {}
+    team_racers = {}
     for user_id, record in state["racers"].items():
-        profile = record["profile"]
-        totals = record["totals"]
-        races = totals["played"]
-        if races > 0:
-            wpm = calculate_wpm(totals["typed"], totals["secs"])
-            accuracy = calculate_accuracy(totals["typed"], totals["errs"])
-            username = profile.get("username", "")
-            players.append({
-                "UserID": user_id,
-                "Username": username,
-                "ProfileLink": f"https://www.nitrotype.com/racer/{username}",
-                "DisplayName": profile.get("displayName") or "Unknown",
-                "Title": profile.get("title") or "No Title",
-                "CarID": int(profile.get("carID") or 0),
-                "CarHueAngle": int(profile.get("carHueAngle") or 0),
-                "CarImage": car_image_url(profile.get("carID"), profile.get("carHueAngle")),
-                "Speed": wpm,
-                "Races": races,
-                "Points": calculate_points(wpm, accuracy, races),
-                "Accuracy": accuracy * 100,
-                "Team": record.get("last_team", "")
-            })
-
+        player_totals[user_id] = record["totals"]
         for team_tag, team_stats in record.get("by_team", {}).items():
-            totals_for_team = teams.setdefault(
-                team_tag, {key: 0 for key in COUNTERS} | {"Racers": 0}
+            totals_for_team = team_totals.setdefault(
+                team_tag, {key: 0 for key in COUNTERS}
             )
             for key in COUNTERS:
                 totals_for_team[key] += team_stats[key]
             if team_stats["played"] > 0:
-                totals_for_team["Racers"] += 1
+                team_racers.setdefault(team_tag, set()).add(user_id)
+
+    return _build_leaderboards(state, player_totals, team_totals, team_racers)
+
+
+def _build_leaderboards(state, player_totals, team_totals, team_racers):
+    players = []
+    for user_id, totals in player_totals.items():
+        races = totals["played"]
+        if races <= 0 or user_id not in state["racers"]:
+            continue
+        record = state["racers"][user_id]
+        profile = record["profile"]
+        wpm = calculate_wpm(totals["typed"], totals["secs"])
+        accuracy = calculate_accuracy(totals["typed"], totals["errs"])
+        username = profile.get("username", "")
+        players.append({
+            "UserID": user_id,
+            "Username": username,
+            "ProfileLink": f"https://www.nitrotype.com/racer/{username}",
+            "DisplayName": profile.get("displayName") or "Unknown",
+            "Title": profile.get("title") or "No Title",
+            "CarID": int(profile.get("carID") or 0),
+            "CarHueAngle": int(profile.get("carHueAngle") or 0),
+            "CarImage": car_image_url(profile.get("carID"), profile.get("carHueAngle")),
+            "Speed": wpm,
+            "Races": races,
+            "Points": calculate_points(wpm, accuracy, races),
+            "Accuracy": accuracy * 100,
+            "Team": record.get("last_team", "")
+        })
 
     players.sort(key=lambda player: player["Points"], reverse=True)
     team_rows = []
-    for team_tag, totals in teams.items():
+    for team_tag, totals in team_totals.items():
         wpm = calculate_wpm(totals["typed"], totals["secs"])
         accuracy = calculate_accuracy(totals["typed"], totals["errs"])
         team_rows.append({
             "Team": team_tag,
             "TotalPoints": calculate_points(wpm, accuracy, totals["played"]),
-            "Racers": totals["Racers"],
+            "Racers": len(team_racers.get(team_tag, set())),
             "Races": totals["played"]
         })
     team_rows.sort(key=lambda team: team["TotalPoints"], reverse=True)
     return players, team_rows
+
+
+def period_start(period, now):
+    now = now.astimezone(timezone.utc)
+    if period == "hourly":
+        return now.replace(minute=0, second=0, microsecond=0)
+    if period == "rolling24h":
+        return now - timedelta(hours=24)
+    if period == "daily":
+        return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if period == "weekly":
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return midnight - timedelta(days=now.weekday())
+    if period == "rolling7d":
+        return now - timedelta(days=7)
+    if period == "monthly":
+        return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    raise ValueError(f"Unknown leaderboard period: {period}")
+
+
+def build_period_leaderboards(state, period, now):
+    start = int(period_start(period, now).timestamp())
+    end = int(now.astimezone(timezone.utc).timestamp())
+    player_totals = {}
+    team_totals = {}
+    team_racers = {}
+
+    for timestamp, changes in state.get("history", []):
+        if timestamp < start or timestamp > end:
+            continue
+        for user_id, team_tag, *values in changes:
+            totals = player_totals.setdefault(
+                user_id, {key: 0 for key in COUNTERS}
+            )
+            team_stats = team_totals.setdefault(
+                team_tag, {key: 0 for key in COUNTERS}
+            )
+            for key, value in zip(COUNTERS, values):
+                totals[key] += value
+                team_stats[key] += value
+            if values[0] > 0:
+                team_racers.setdefault(team_tag, set()).add(user_id)
+
+    return _build_leaderboards(state, player_totals, team_totals, team_racers)
 
 
 def write_csv(path, columns, rows):
@@ -269,6 +382,23 @@ def write_current_files(state, now):
     team_path = f"csv_archive/nitrotype_team_leaderboard_season_{season}.csv"
     write_csv(player_path, PLAYER_COLUMNS, players)
     write_csv(team_path, TEAM_COLUMNS, teams)
+    leaderboards = {
+        "season": {"playersCsv": player_path, "teamsCsv": team_path}
+    }
+    for period, filename_period in PERIODS.items():
+        period_players, period_teams = build_period_leaderboards(state, period, now)
+        period_player_path = (
+            f"csv_archive/nitrotype_season_leaderboard_{filename_period}_season_{season}.csv"
+        )
+        period_team_path = (
+            f"csv_archive/nitrotype_team_leaderboard_{filename_period}_season_{season}.csv"
+        )
+        write_csv(period_player_path, PLAYER_COLUMNS, period_players)
+        write_csv(period_team_path, TEAM_COLUMNS, period_teams)
+        leaderboards[period] = {
+            "playersCsv": period_player_path,
+            "teamsCsv": period_team_path
+        }
 
     date_stamp = now.astimezone(timezone.utc).strftime("%Y%m%d")
     write_csv(
@@ -285,7 +415,9 @@ def write_current_files(state, now):
         json.dump({
             "season": season,
             "playersCsv": player_path,
-            "teamsCsv": team_path
+            "teamsCsv": team_path,
+            "leaderboards": leaderboards,
+            "updatedAt": now.astimezone(timezone.utc).isoformat()
         }, metadata_file)
     with open("timestamp.txt", "w", encoding="utf-8") as timestamp_file:
         timestamp_file.write(
@@ -337,7 +469,7 @@ def main():
         state = seed_next_season(observations, INITIAL_SEASON + 1)
     else:
         collect_deltas = state["initialized"] and is_tracking_time(now, state["season"])
-        update_state(state, observations, fetched_teams, collect_deltas)
+        update_state(state, observations, fetched_teams, collect_deltas, now)
 
     write_current_files(state, now)
     save_state(state)
