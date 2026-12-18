@@ -2,7 +2,6 @@ name: Update NitroType Leaderboards
 
 on:
   schedule:
-    - cron: '2-59/10 * * * *'  # every 10 minutes at :02, :12, :22, :32, :42, :52
     - cron: '0 20 6 12 *'  # season starts at 13:00 MST on December 6
     - cron: '0 17 10 1 *'  # season ends at 10:00 MST on January 10
     - cron: '0 20 10 1 *'  # archive and roll over at 13:00 MST on January 10
