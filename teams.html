@@ -314,7 +314,11 @@
             teamsCsv: metadata.teamsCsv
           } : null);
           if (!files?.teamsCsv) {
-            throw new Error('This leaderboard period is not available yet. It will appear after the next update.');
+            table.clear().draw();
+            document.getElementById('teamMessage').textContent = 'No data for this period yet.';
+            document.getElementById('lastUpdated').textContent =
+              `Season ${metadata.season} · ${periodLabels[period]} · Last updated (your local time): ${utcDate.toLocaleString()}`;
+            return;
           }
           const csvResponse = await fetch(
             `${files.teamsCsv}?v=${encodeURIComponent(metadata.updatedAt || Date.now())}`,
