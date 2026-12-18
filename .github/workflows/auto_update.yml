@@ -29,7 +29,7 @@ jobs:
 
       - name: Run NitroType Leaderboard Script
         run: |
-          python nitrotype_leaderboard.py
+          python -u nitrotype_leaderboard.py
 
       - name: Configure Git
         run: |

@@ -1,6 +1,8 @@
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, timezone
 from email.message import Message
+from io import StringIO
 from urllib.error import HTTPError
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -149,6 +151,19 @@ class LeaderboardTests(unittest.TestCase):
 
         self.assertEqual(members, [self.member])
         sleep.assert_called_once_with(3.0)
+
+    def test_fetch_team_members_logs_request_progress(self):
+        output = StringIO()
+        payload = {"status": "OK", "results": {"members": [self.member]}}
+
+        with redirect_stdout(output):
+            members = leaderboard.fetch_team_members(
+                lambda url, timeout: payload, "P1RE", retries=1
+            )
+
+        self.assertEqual(members, [self.member])
+        self.assertIn("[P1RE] request 1/1 started", output.getvalue())
+        self.assertIn("[P1RE] request 1/1 succeeded", output.getvalue())
 
     def test_season_cutoff_and_rollover_times(self):
         mountain = ZoneInfo("America/Denver")

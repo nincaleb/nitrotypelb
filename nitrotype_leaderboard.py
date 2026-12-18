@@ -60,6 +60,11 @@ def calculate_points(wpm, accuracy, races):
     return (100 + (wpm / 2)) * accuracy * races
 
 
+def log(message):
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    print(f"[{timestamp}] {message}", flush=True)
+
+
 def is_tracking_time(now, season):
     if season == INITIAL_SEASON:
         return SEASON_START <= now <= SEASON_END
@@ -99,6 +104,8 @@ def retry_delay(error, attempt):
 def fetch_team_members(json_getter, team_tag, retries=5):
     url = f"https://www.nitrotype.com/api/v2/teams/{team_tag}"
     for attempt in range(1, retries + 1):
+        request_started = time.monotonic()
+        log(f"[{team_tag}] request {attempt}/{retries} started")
         try:
             payload = json_getter(url, timeout=15)
             if not isinstance(payload, dict):
@@ -111,11 +118,22 @@ def fetch_team_members(json_getter, team_tag, retries=5):
             members = results.get("members")
             if not isinstance(members, list):
                 raise ValueError("API response did not contain results.members")
+            log(
+                f"[{team_tag}] request {attempt}/{retries} succeeded in "
+                f"{time.monotonic() - request_started:.1f}s "
+                f"({len(members)} members)"
+            )
             return members
         except (HTTPError, URLError, TimeoutError, UnicodeDecodeError, ValueError) as error:
-            print(f"[{team_tag}] request {attempt}/{retries} failed: {error}")
+            log(
+                f"[{team_tag}] request {attempt}/{retries} failed after "
+                f"{time.monotonic() - request_started:.1f}s: {error}"
+            )
             if attempt < retries:
-                time.sleep(retry_delay(error, attempt))
+                delay = retry_delay(error, attempt)
+                log(f"[{team_tag}] retrying in {delay:g}s")
+                time.sleep(delay)
+    log(f"[{team_tag}] giving up after {retries} failed requests")
     return None
 
 
@@ -376,8 +394,13 @@ def write_csv(path, columns, rows):
 
 def write_current_files(state, now):
     os.makedirs("csv_archive", exist_ok=True)
-    players, teams = build_leaderboards(state)
     season = state["season"]
+    log(f"Building season {season} leaderboard")
+    players, teams = build_leaderboards(state)
+    log(
+        f"Writing season {season} leaderboard CSVs "
+        f"({len(players)} players, {len(teams)} teams)"
+    )
     player_path = f"csv_archive/nitrotype_season_leaderboard_season_{season}.csv"
     team_path = f"csv_archive/nitrotype_team_leaderboard_season_{season}.csv"
     write_csv(player_path, PLAYER_COLUMNS, players)
@@ -386,6 +409,7 @@ def write_current_files(state, now):
         "season": {"playersCsv": player_path, "teamsCsv": team_path}
     }
     for period, filename_period in PERIODS.items():
+        log(f"Building {period} leaderboard")
         period_players, period_teams = build_period_leaderboards(state, period, now)
         period_player_path = (
             f"csv_archive/nitrotype_season_leaderboard_{filename_period}_season_{season}.csv"
@@ -399,6 +423,10 @@ def write_current_files(state, now):
             "playersCsv": period_player_path,
             "teamsCsv": period_team_path
         }
+        log(
+            f"Wrote {period} leaderboard CSVs "
+            f"({len(period_players)} players, {len(period_teams)} teams)"
+        )
 
     date_stamp = now.astimezone(timezone.utc).strftime("%Y%m%d")
     write_csv(
@@ -423,6 +451,7 @@ def write_current_files(state, now):
         timestamp_file.write(
             "Last Updated: " + now.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         )
+    log("Wrote daily snapshots, current_season.json, and timestamp.txt")
 
 
 def seed_next_season(observations, season):
@@ -438,44 +467,75 @@ def seed_next_season(observations, season):
 
 
 def main():
+    run_started = time.monotonic()
     now = datetime.now(ZoneInfo("America/Denver"))
     observations = []
     fetched_teams = set()
-    for tag in TEAM_TAGS:
+    log(f"Starting leaderboard update: fetching {len(TEAM_TAGS)} teams")
+    for index, tag in enumerate(TEAM_TAGS, start=1):
+        log(f"Team {index}/{len(TEAM_TAGS)} ({tag}): starting fetch")
         members = fetch_team_members(get_json, tag)
         if members is None:
+            log(f"Team {index}/{len(TEAM_TAGS)} ({tag}): unavailable; skipping")
             continue
         fetched_teams.add(tag)
         for member in members:
             observations.append((tag, member))
+        log(
+            f"Team {index}/{len(TEAM_TAGS)} ({tag}): collected {len(members)} "
+            f"members; {time.monotonic() - run_started:.1f}s elapsed"
+        )
 
     failed_teams = [tag for tag in TEAM_TAGS if tag not in fetched_teams]
+    log(
+        f"Finished team fetches: {len(fetched_teams)}/{len(TEAM_TAGS)} succeeded; "
+        f"{len(observations)} member records collected in "
+        f"{time.monotonic() - run_started:.1f}s"
+    )
     if not fetched_teams:
         raise RuntimeError(
             f"Failed to fetch any of {len(TEAM_TAGS)} teams; "
             f"leaderboard state was not changed: {', '.join(failed_teams)}"
         )
     if failed_teams:
-        print(
+        log(
             f"Warning: failed to fetch {len(failed_teams)} of {len(TEAM_TAGS)} teams; "
             f"skipping: {', '.join(failed_teams)}"
         )
     if not observations:
         raise RuntimeError("No racer records were found; leaderboard state was not changed.")
 
+    log("Loading saved leaderboard state")
     state = load_state()
+    log(
+        f"Loaded season {state['season']} state "
+        f"({len(state['racers'])} racers, {len(state.get('history', []))} history entries)"
+    )
     if now >= SEASON_ARCHIVE_AT and state["season"] == INITIAL_SEASON:
+        log("Archiving the completed season and preparing the next season")
         write_current_files(state, now)
         state = seed_next_season(observations, INITIAL_SEASON + 1)
     else:
         collect_deltas = state["initialized"] and is_tracking_time(now, state["season"])
+        log(
+            f"Updating season {state['season']} state "
+            f"({len(state['racers'])} existing racers; collect_deltas={collect_deltas})"
+        )
+        state_update_started = time.monotonic()
         update_state(state, observations, fetched_teams, collect_deltas, now)
+        log(
+            f"Finished state update in {time.monotonic() - state_update_started:.1f}s "
+            f"({len(state['racers'])} racers, {len(state.get('history', []))} history entries)"
+        )
 
     write_current_files(state, now)
+    log("Saving leaderboard state")
     save_state(state)
-    print(
+    log("Saved leaderboard_state.json")
+    log(
         f"Season {state['season']} updated: "
-        f"{len(build_leaderboards(state)[0])} racers from {len(fetched_teams)} teams."
+        f"{len(build_leaderboards(state)[0])} racers from {len(fetched_teams)} teams "
+        f"in {time.monotonic() - run_started:.1f}s"
     )
 
 
