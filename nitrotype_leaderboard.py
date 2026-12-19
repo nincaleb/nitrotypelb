@@ -18,7 +18,8 @@ TEAM_TAGS = [
     "4X", "XI", "ESOUP", "NTCORE", "CR33PY", "SYNCH", "DOG", "NT4R0S", "NTA", "ADRAGO",
     "TALK", "PLOFE", "ZNTH", "IMT", "M3LT", "XNTZ", "FCAL", "NVTX", "GRAF", "JRXC",
     "FBSLCH", "FTINT", "SHERPA", "MED13L", "THISKS", "TESM", "MDTP", "KITTYI", "KZ", "NTM",
-    "ESC", "NMV", "YSOEZ", "TTT0", "TOPGOD", "E10", "IBM", "GUEST", "WEALTH", "ZSH"
+    "ESC", "NMV", "YSOEZ", "TTT0", "TOPGOD", "E10", "IBM", "GUEST", "WEALTH", "ZSH", 
+    "ENTR"
 ]
 
 SCHEDULE_FILE = "season_schedule.json"
