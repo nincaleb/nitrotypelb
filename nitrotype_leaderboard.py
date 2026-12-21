@@ -40,6 +40,7 @@ PERIODS = {
 }
 HISTORY_RETENTION = timedelta(days=35)
 ROLLING_HISTORY_RETENTION = timedelta(days=7)
+COUNTER_TIME_TOLERANCE = timedelta(hours=1)
 
 
 def counter_values(member):
@@ -203,8 +204,8 @@ def save_state(state):
     os.replace(temporary_path, STATE_FILE)
 
 
-def new_racer_record(member, team_tag, counters):
-    return {
+def new_racer_record(member, team_tag, counters, observed_at=None):
+    record = {
         "profile": member,
         "last": counters,
         "active": True,
@@ -212,6 +213,9 @@ def new_racer_record(member, team_tag, counters):
         "totals": {key: 0 for key in COUNTERS},
         "by_team": {}
     }
+    if observed_at is not None:
+        record["last_observed_at"] = int(observed_at.timestamp())
+    return record
 
 
 def update_state(
@@ -220,9 +224,16 @@ def update_state(
 ):
     if collect_history is None:
         collect_history = collect_deltas
+    observed_at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    observed_timestamp = int(observed_at.timestamp())
     racers = state["racers"]
     seen_ids = set()
     history_changes = []
+
+    last_history_timestamp = {}
+    for timestamp, changes in state.get("history", []):
+        for change in changes:
+            last_history_timestamp[change[0]] = timestamp
 
     for team_tag, member in observations:
         user_id = str(member.get("userID") or "")
@@ -234,7 +245,9 @@ def update_state(
         record = racers.get(user_id)
 
         if record is None:
-            racers[user_id] = new_racer_record(member, team_tag, counters)
+            racers[user_id] = new_racer_record(
+                member, team_tag, counters, observed_at
+            )
             continue
 
         if not record.get("active", False):
@@ -242,12 +255,51 @@ def update_state(
             record["last"] = counters
             record["active"] = True
             record["last_team"] = team_tag
+            record["last_observed_at"] = observed_timestamp
+            continue
+
+        if team_tag != record.get("last_team"):
+            log(
+                f"[{team_tag}] baselining user {user_id} after team switch "
+                f"from {record.get('last_team')}"
+            )
+            record["profile"] = member
+            record["last"] = counters
+            record["active"] = True
+            record["last_team"] = team_tag
+            record["last_observed_at"] = observed_timestamp
             continue
 
         deltas = {
             key: max(0, counters[key] - int(record["last"].get(key, 0)))
             for key in COUNTERS
         }
+        previous_timestamp = record.get("last_observed_at")
+        if previous_timestamp is None:
+            previous_timestamp = last_history_timestamp.get(user_id)
+        if previous_timestamp is None:
+            previous_timestamp = observed_timestamp - int(
+                timedelta(days=1).total_seconds()
+            )
+        elapsed = timedelta(seconds=max(0, observed_timestamp - previous_timestamp))
+        if (
+            now is not None
+            and deltas["secs"] > (
+                elapsed + COUNTER_TIME_TOLERANCE
+            ).total_seconds()
+        ):
+            log(
+                f"[{team_tag}] ignoring implausible counter increase for user "
+                f"{user_id}: {deltas['secs']} seconds over "
+                f"{elapsed.total_seconds():g}s"
+            )
+            record["profile"] = member
+            record["last"] = counters
+            record["active"] = True
+            record["last_team"] = team_tag
+            record["last_observed_at"] = observed_timestamp
+            continue
+
         if collect_deltas:
             for key in COUNTERS:
                 record["totals"][key] += deltas[key]
@@ -267,6 +319,7 @@ def update_state(
         record["last"] = counters
         record["active"] = True
         record["last_team"] = team_tag
+        record["last_observed_at"] = observed_timestamp
 
     for user_id, record in racers.items():
         if (record.get("active") and record.get("last_team") in fetched_teams
@@ -490,7 +543,7 @@ def write_current_files(state, now):
     log("Wrote daily snapshots, current_season.json, and timestamp.txt")
 
 
-def seed_next_season(observations, season, history=None):
+def seed_next_season(observations, season, history=None, observed_at=None):
     state = empty_state(season)
     state["initialized"] = True
     state["history"] = history or []
@@ -498,7 +551,7 @@ def seed_next_season(observations, season, history=None):
         user_id = str(member.get("userID") or "")
         if user_id:
             state["racers"][user_id] = new_racer_record(
-                member, team_tag, counter_values(member)
+                member, team_tag, counter_values(member), observed_at
             )
     return state
 
@@ -556,7 +609,7 @@ def main():
         log("Archiving the completed season and preparing the next season")
         write_current_files(state, now)
         state = seed_next_season(
-            observations, schedule["next"]["season"], state.get("history")
+            observations, schedule["next"]["season"], state.get("history"), now
         )
     else:
         collect_deltas = state["initialized"] and is_tracking_time(now, state["season"])

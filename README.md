@@ -26,6 +26,8 @@ This repository fetches NitroType team-member stats and displays seasonal player
 - **Calculations:**  
   - The first successful run stores a baseline without adding racers to the leaderboard.
   - Later runs add changes in `played`, `secs`, `typed`, and `errs`; new racers are baselined on their first update.
+  - When a racer switches teams, their first observation on the new team is a baseline; only later counter increases count toward season and team totals.
+  - Counter increases whose elapsed race time exceeds the time between observations (plus a one-hour tolerance) are ignored as invalid API samples.
   - Every successful update saves timestamped stat deltas in `leaderboard_state.json`. Season totals stop accumulating at the configured season end; period history continues updating and is carried into the next season. Deltas older than seven days are compacted by UTC day; 35 days are retained for period calculations.
   - **Accuracy:** Calculated from the season's character and error deltas as `(typed - errs) / typed`.
   - **Speed (WPM):** Calculated from the season's typed-character and elapsed-second deltas.

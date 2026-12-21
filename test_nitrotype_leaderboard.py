@@ -51,21 +51,94 @@ class LeaderboardTests(unittest.TestCase):
         leaderboard.update_state(state, [("P1RE", returned)], {"P1RE"}, True)
         self.assertEqual(leaderboard.build_leaderboards(state)[1][0]["Races"], 4)
 
-    def test_team_switch_keeps_one_racer_and_moves_new_deltas(self):
+    def test_implausible_counter_jump_is_ignored_and_rebased(self):
         state = leaderboard.empty_state(self.current_season)
-        leaderboard.update_state(state, [("P1RE", self.member)], {"P1RE"}, False)
-        first_update = {**self.member, "played": 104, "secs": 1300, "typed": 6500, "errs": 80}
-        leaderboard.update_state(state, [("P1RE", first_update)], {"P1RE"}, True)
+        baseline_time = datetime(2026, 12, 19, 14, tzinfo=timezone.utc)
+        leaderboard.update_state(
+            state, [("P1RE", self.member)], {"P1RE"}, False, baseline_time
+        )
+        corrupted = {
+            **self.member,
+            "played": 18000,
+            "secs": 468733,
+            "typed": 5061657,
+            "errs": 203797
+        }
+        with patch.object(leaderboard, "log") as log:
+            leaderboard.update_state(
+                state,
+                [("P1RE", corrupted)],
+                {"P1RE"},
+                True,
+                datetime(2026, 12, 20, 2, tzinfo=timezone.utc)
+            )
+        record = state["racers"]["42"]
+        self.assertEqual(record["totals"]["played"], 0)
+        self.assertEqual(record["last"]["played"], 18000)
+        self.assertEqual(state["history"], [])
+        log.assert_called_once()
 
-        switched = {**first_update, "played": 106, "secs": 1450, "typed": 7250, "errs": 95}
-        leaderboard.update_state(state, [("ZH", switched)], {"P1RE", "ZH"}, True)
+        reset = {
+            **self.member,
+            "played": 105,
+            "secs": 1300,
+            "typed": 6500,
+            "errs": 80
+        }
+        leaderboard.update_state(
+            state,
+            [("P1RE", reset)],
+            {"P1RE"},
+            True,
+            datetime(2026, 12, 20, 3, tzinfo=timezone.utc)
+        )
+        self.assertEqual(record["totals"]["played"], 0)
+
+    def test_team_switch_keeps_one_racer_and_baselines_new_team(self):
+        state = leaderboard.empty_state(self.current_season)
+        baseline_time = datetime(2026, 12, 19, 10, tzinfo=timezone.utc)
+        leaderboard.update_state(
+            state, [("P1RE", self.member)], {"P1RE"}, False, baseline_time
+        )
+        first_update = {
+            **self.member, "played": 104, "secs": 1300, "typed": 6500, "errs": 80
+        }
+        leaderboard.update_state(
+            state,
+            [("P1RE", first_update)],
+            {"P1RE"},
+            True,
+            datetime(2026, 12, 19, 11, tzinfo=timezone.utc)
+        )
+        joined_team = {
+            **first_update, "played": 106, "secs": 1450, "typed": 7250, "errs": 95
+        }
+        leaderboard.update_state(
+            state,
+            [("ZH", joined_team)],
+            {"P1RE", "ZH"},
+            True,
+            datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+        )
         players, teams = leaderboard.build_leaderboards(state)
-        team_races = {team["Team"]: team["Races"] for team in teams}
+        self.assertEqual(players[0]["Races"], 4)
+        self.assertEqual({team["Team"]: team["Races"] for team in teams}, {"P1RE": 4})
 
-        self.assertEqual(len(players), 1)
-        self.assertEqual(players[0]["Team"], "ZH")
-        self.assertEqual(players[0]["Races"], 6)
-        self.assertEqual(team_races, {"P1RE": 4, "ZH": 2})
+        after_join = {
+            **joined_team, "played": 109, "secs": 1525, "typed": 7625, "errs": 110
+        }
+        leaderboard.update_state(
+            state,
+            [("ZH", after_join)],
+            {"P1RE", "ZH"},
+            True,
+            datetime(2026, 12, 19, 13, tzinfo=timezone.utc)
+        )
+        players, teams = leaderboard.build_leaderboards(state)
+        self.assertEqual(players[0]["Races"], 7)
+        self.assertEqual({team["Team"]: team["Races"] for team in teams}, {
+            "P1RE": 4, "ZH": 3
+        })
 
     def test_period_leaderboards_use_utc_calendar_and_rolling_windows(self):
         state = leaderboard.empty_state(self.current_season)
